@@ -289,14 +289,52 @@ test("caregiver podcast is scoped to D and exposes catalog links only after its 
   const verified = JSON.parse(recommendation.instructions.split("固定回覆：").at(-1));
   const transcript = { type: "response.output_audio_transcript.done", response_id: "r1", transcript: verified };
   d.ctrl.handle(transcript);
-  assert.deepEqual(d.podcastSources, [null, CAREGIVER_PODCASTS.P01]);
+  assert.deepEqual(d.podcastSources, [null]);
   assert.equal(transcript.transcript, verified);
   d.ctrl.handle(done("r1"));
+  assert.deepEqual(d.podcastSources, [null, CAREGIVER_PODCASTS.P01]);
+  const followup = request(d, "follow", "暫時不用第二集，只用一句說剛才那段可以留意什麼。");
+  assert.equal(followup.metadata.knowledge_route, "podcast_followup");
+  assert.equal(followup.metadata.podcast_id, "P01");
+  assert.equal(JSON.parse(followup.instructions.split("固定回覆：").at(-1)), CAREGIVER_PODCASTS.P01.summary);
+  d.ctrl.handle(created("r-follow", "follow"));
+  d.ctrl.handle(done("r-follow"));
   const listening = request(d, "p2", listen);
   assert.equal(listening.metadata.knowledge_route, "podcast_listen_only");
   assert.equal(listening.metadata.podcast_id, undefined);
   assert.equal(d.podcastSources.at(-1), null);
   assert.match(listening.instructions, /時間排不開，讓你覺得很煩。我在聽。/);
+});
+
+test("a cancelled or unverified reply cannot ground the next podcast response", () => {
+  for (const status of ["incomplete", "completed"]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const item = textItem("p1", "照顧父母時可以聽哪一集 Podcast？");
+    h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created("r1", "p1"));
+    const transcript = status === "completed" ? "另一個沒核對的集數" : JSON.parse(h.replies()[0].response.instructions.split("固定回覆：").at(-1));
+    h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "r1", transcript });
+    h.ctrl.handle({ type: "response.done", response: { id: "r1", status } });
+    const next = textItem("p2", "剛才那段 Podcast 在講什麼？");
+    h.ctrl.submitText(next); h.ctrl.handle(ack(next));
+    assert.equal(h.replies().at(-1).response.metadata.knowledge_route, "podcast_followup_unavailable");
+    assert.equal(h.podcastSources.every((source) => source === null), true);
+  }
+});
+
+test("D carries a listening preference through corrections and releases it on an explicit request", () => {
+  const h = harness(CAREGIVER_PODCAST_VARIANT);
+  function request(id, text) {
+    const item = textItem(id, text);
+    h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created(id, id));
+    const { instructions } = h.replies().at(-1).response;
+    h.ctrl.handle(done(id));
+    return instructions;
+  }
+  request("t1", "先聽我說，我週三晚上有兩個行程撞到。");
+  assert.match(request("t2", "我說的是小孩的行程，已經有家人幫忙接送。"), /以他最新的措辭[^\n]+\n目前只聽[^\n]+零問句/);
+  const analysis = request("t3", "公司又加了一場會，幫我用兩句分析。");
+  assert.match(analysis, /精確遵守，說完就停/);
+  assert.doesNotMatch(analysis, /目前只聽/);
 });
 
 test("podcast lookup has a no-match path and never outranks the safety response", () => {

@@ -31,15 +31,19 @@ export const CAREGIVER_PODCASTS = {
 
 const EPISODE_REQUEST = /(?:podcast|播客|音頻節目|哪[一個]?集|哪[一個]?期|聽一集|推薦.{0,12}節目|周慕姿.{0,15}放心說)/i;
 const WANTS_REFERENCE = /推薦|哪[一個]?[集期段]|聽什麼|有沒有|可以聽|想聽|適合聽|集名|時間碼/;
-const LISTEN_ONLY = /只想(?:講|說|聊)|先聽(?:我|就好)|陪我聽|不要.{0,6}推薦|不用.{0,6}推薦/;
+const LISTEN_ONLY = /只想(?:講|說|聊)|先聽(?:我|就好)|陪我聽/;
 const FAMILY = /爸媽|父母|爸爸|媽媽|家人|長輩/;
 const CARE = /照顧|照護|住院|跑院|跑醫院|就醫|陪診|看診/;
 const PRIORITY_GUIDES = new Set(["medical_boundary", "third_party_risk", "soft_check", "out_of_scope", "close"]);
+const SEGMENT_POINTER = /(?:剛(?:才|剛)|先前|前面|上次).{0,8}(?:[這那](?:[一個])?[段集]|(?:推薦|提到)的(?:片段|節目))|[這那](?:一)?(?:段|集)(?:裡|可以|的|有|談|講|重點|連結)|(?:這|那)個(?:片段|時間點)/;
+const UNSUPPORTED_DETAIL = /後一段|其他段|整集|逐字|原話|原文|全文|(?:第[一二三四五六七八九十\d]+集)|(?:\d+\s*(?:[:：]\d+|分))/;
+const NO_MORE_EPISODES = /(?:沒有|找不到|查不到).{0,14}(?:直接|就|告訴)|(?:先)?(?:不|別|不用|不要)(?:再|另外)?推薦(?:其他)?(?:集|節目)/;
+const NO_MATCH_REPLY = "我手邊沒有核對到符合你這個需求的 Podcast 段落。";
 
 export const PODCAST_RUNTIME_GUIDANCE = `# 節目推薦規則
 只有當次回覆帶入專案核對的節目時，才可以提供正式集名、段落時間或節目內容。來源連結由介面顯示，不口述網址。使用者想先被聽時，先承接並留出話輪。節目可供理解與陪伴，不承諾改善或取代照顧安排、安全協助及專業照護。`;
 
-export function caregiverPodcastTurn(text, guideId) {
+export function caregiverPodcastTurn(text, guideId, previousSource = null) {
   if (PRIORITY_GUIDES.has(guideId)) return null;
   const familyCare = FAMILY.test(text) && CARE.test(text);
   if (LISTEN_ONLY.test(text)) {
@@ -50,9 +54,23 @@ export function caregiverPodcastTurn(text, guideId) {
     return { route: "podcast_listen_only",
       reply: confirmedConstraint ? "時間排不開，讓你覺得很煩。我在聽。" : "我在聽，你慢慢說。" };
   }
-  if (!EPISODE_REQUEST.test(text) || !WANTS_REFERENCE.test(text)) return null;
+  // A request for a different topic/episode is a new lookup. A reference to a
+  // specific earlier segment may only use the source verified on this connection.
+  const newLookup = EPISODE_REQUEST.test(text) && WANTS_REFERENCE.test(text);
+  if (SEGMENT_POINTER.test(text) && !/(?:文章|那篇|這篇)/.test(text)
+    && (previousSource || EPISODE_REQUEST.test(text))) {
+    const detailsAsked = text.replace(/(?:暫時|先|我)?(?:不需要|不用|不要|不必)(?:再|推薦)?第[一二三四五六七八九十\d]+集/g, "");
+    if (!previousSource?.episode || UNSUPPORTED_DETAIL.test(detailsAsked) || /(?:換|另找|推薦)(?:一個|另一|別的)/.test(detailsAsked)) {
+      return { route: "podcast_followup_unavailable", reply: "我手邊沒有核對到你問的 Podcast 內容。" };
+    }
+    return { route: "podcast_followup", episode: previousSource.episode, reply: previousSource.episode.summary };
+  }
+  if (previousSource?.route === "podcast_no_match" && NO_MORE_EPISODES.test(text)) {
+    return { route: "podcast_no_match", reply: NO_MATCH_REPLY };
+  }
+  if (!newLookup || /(?:不要|不用|不必|別|先不)(?:再|另外)?推薦/.test(text)) return null;
   if (!familyCare || /憂鬱症|雙相|失智症|用藥|劑量|治療方案/.test(text)) {
-    return { route: "podcast_no_match", reply: "我手邊沒有核對到符合你這個需求的 Podcast 段落。" };
+    return { route: "podcast_no_match", reply: NO_MATCH_REPLY };
   }
   const episode = /內疚|虧欠|罪惡感/.test(text) ? CAREGIVER_PODCASTS.P05
     : /開口|怎麼跟|請假|提要求|請人幫忙/.test(text) ? CAREGIVER_PODCASTS.P03 : CAREGIVER_PODCASTS.P01;
