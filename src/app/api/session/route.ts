@@ -1,16 +1,18 @@
 import { createPsychSession, PREVIEW_MODEL } from "@/app/psych-support/session.mjs";
 import { KNOWLEDGE } from "@/app/psych-support/knowledge.generated.mjs";
 
+import { psychVariant } from "@/app/psych-support/muer-variant.mjs";
+
 export const runtime = "nodejs";
 export const maxDuration = 30;
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   return Response.json({
     model: PREVIEW_MODEL,
     configured: Boolean(process.env.OPENAI_API_KEY),
     persona: "psychologicalSupport",
-    variant: "C_core_file_routing",
+    variant: psychVariant(request.url),
     explicitSignalGuardEnabled: true,
     routerEnabled: true,
     routerKind: "local_lexical_guidance_and_article_index",

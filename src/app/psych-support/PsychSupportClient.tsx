@@ -5,11 +5,13 @@ import { applyTranscriptEvent } from "./transcript.mjs";
 import Image from "next/image";
 import Transcript from "@/app/components/Transcript";
 import { TranscriptItem } from "@/app/types";
+import { MUER_VARIANT, psychVariant } from "./muer-variant.mjs";
 import { PSYCH_SUPPORT_GREETING } from "./policy.mjs";
 import { createTurnController, createTextMessage, describeRealtimeError, REPLY_DELAY_MS } from "./turns.mjs";
 
 type Message = { id: string; role: "user" | "assistant"; text: string; receivedAt: number };
 type Status = "idle" | "connecting" | "connected";
+const sessionEndpoint = (variant: string) => variant === MUER_VARIANT ? "/api/session?variant=muer" : "/api/session";
 const SESSION_LIMIT_MS = 10 * 60 * 1000;
 // An open safety concern must outlive the 10-minute reconnect and a page refresh in this tab.
 const CONCERN_KEY = "psych-safety-concern";
@@ -83,7 +85,7 @@ export default function PsychSupportClient() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetch("/api/session", { cache: "no-store", signal: controller.signal })
+    void fetch(sessionEndpoint(psychVariant(window.location.href)), { cache: "no-store", signal: controller.signal })
       .then((r) => r.json()).then((info) => setConfigured(info.configured === true)).catch(() => {});
     return () => controller.abort();
   }, []);
@@ -100,6 +102,7 @@ export default function PsychSupportClient() {
   const start = async (nextMode: "voice" | "text", firstMessage?: string) => {
     if (pcRef.current || status === "connecting" || configured === false) return;
     stop();
+    const variant = psychVariant(window.location.href);
     const generation = generationRef.current;
     setMode(nextMode); setMessages([]); setRatings({}); setError(""); setStatus("connecting");
     const controller = new AbortController(); abortRef.current = controller;
@@ -138,6 +141,7 @@ export default function PsychSupportClient() {
           setError(SESSION_ENDED_BY_CONCERN[concernRef.current === "self_confirm" ? "self" : concernRef.current || ""] || "這次 10 分鐘的對話時間到了，想繼續聊可以重新開始。");
         }, SESSION_LIMIT_MS);
         turnsRef.current = createTurnController({
+          variant,
           initialConcern: concernRef.current,
           onConcernChange: (concern: string | null) => {
             const next = concern && ["check", "self", "self_confirm", "others", "medical", "home"].includes(concern) ? (concern as Concern) : null;
@@ -187,7 +191,7 @@ export default function PsychSupportClient() {
         }
       };
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
-      const result = await fetch("/api/session", {
+      const result = await fetch(sessionEndpoint(variant), {
         method: "POST", headers: { "Content-Type": "application/sdp", "x-psych-preview-connect": "1" },
         body: offer.sdp, signal: controller.signal,
       });

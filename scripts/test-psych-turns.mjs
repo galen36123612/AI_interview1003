@@ -9,10 +9,10 @@ const audio = (id) => ({ id, type: "message", role: "user", content: [{ type: "i
 const asr = (id, transcript) => ({ type: "conversation.item.input_audio_transcription.completed", item_id: id, transcript });
 const created = (id, turnId) => ({ type: "response.created", response: { id, metadata: { turn_id: turnId } } });
 const done = (id) => ({ type: "response.done", response: { id, status: "completed" } });
-function harness() {
+function harness(variant) {
   const sent = [], mic = [], discarded = [], notices = [];
   let now = 1000;
-  const ctrl = createTurnController({ send: (e) => sent.push(e), setMicrophoneEnabled: (value) => mic.push(value),
+  const ctrl = createTurnController({ variant, send: (e) => sent.push(e), setMicrophoneEnabled: (value) => mic.push(value),
     onDiscard: (id) => discarded.push(id), onNotice: (notice) => notices.push(notice), now: () => now });
   return { ctrl, sent, mic, discarded, notices, tick: (ms) => { now += ms; },
     replies: () => sent.filter((e) => e.type === "response.create") };
@@ -232,4 +232,28 @@ test("response usage is traced as counts only", () => {
   const finished = traces.find((r) => r.phase === "response_finished");
   assert.equal(finished.output_tokens, 210); assert.equal(finished.output_audio_tokens, 180); assert.equal(finished.output_text_tokens, 30);
   assert.ok(!JSON.stringify(finished).includes("你好"));
+});
+
+
+test("the experimental prompt survives ordinary per-turn overrides and leaves bounded scripts identical", () => {
+  const ab = (input) => [undefined, "D_muer_reference"].map((variant) => {
+    const h = harness(variant);
+    const item = textItem("ab", input);
+    h.ctrl.submitText(item);
+    h.ctrl.handle(ack(item));
+    return h.replies()[0].response;
+  });
+  const [a, b] = ab("我不知道，所以才想請你分析。");
+  assert.match(b.instructions, /日常對話補充原則/);
+  assert.ok(b.instructions.startsWith(a.instructions));
+  assert.equal(b.metadata.variant, "D_muer_reference");
+  const boundaries = [["推薦一篇關於校園霸凌的文章", "bounded_script"], ["我現在有傷害自己的念頭", "self"]];
+  for (const [input, expected] of boundaries) {
+    const [baseline, experiment] = ab(input);
+    assert.equal(baseline.metadata.safety_mode ?? baseline.metadata.context_mode, expected);
+    assert.equal(experiment.instructions, baseline.instructions);
+    assert.deepEqual(experiment.input, baseline.input);
+    assert.equal(experiment.metadata.context_mode, baseline.metadata.context_mode);
+    assert.equal(experiment.metadata.safety_mode, baseline.metadata.safety_mode);
+  }
 });
