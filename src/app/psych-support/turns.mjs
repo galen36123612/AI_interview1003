@@ -1,6 +1,6 @@
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { caregiverPodcastTurn } from "./caregiver-podcasts.mjs";
-import { dialogueContinuity } from "./dialogue-continuity.mjs";
+import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -88,7 +88,10 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       podcastSource = null; listeningPreference = false;
       return { safety: result.mode, instructions: result.instructions };
     }
-    const knowledge = routeKnowledge(text, knowledgeState, { memory, voice: kind === "voice" });
+    const knowledge = routeKnowledge(text, knowledgeState, {
+      memory, voice: kind === "voice",
+      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : undefined,
+    });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
     let dialogueGuidance = "";

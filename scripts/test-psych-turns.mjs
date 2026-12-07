@@ -334,7 +334,10 @@ test("D carries a listening preference through corrections and releases it on an
   assert.match(request("t2", "我說的是小孩的行程，已經有家人幫忙接送。"), /以他最新的措辭[^\n]+\n目前只聽[^\n]+零問句/);
   const analysis = request("t3", "公司又加了一場會，幫我用兩句分析。");
   assert.match(analysis, /精確遵守，說完就停/);
-  assert.doesNotMatch(analysis, /目前只聽/);
+  assert.doesNotMatch(analysis, /目前只聽|最後最多用一句問這樣排對不對/);
+  const wording = request("t4", "幫我寫一句給同事，說明加會撞到接送的時間。");
+  assert.match(wording, /全部以使用者已經說過的內容為依據/);
+  assert.doesNotMatch(wording, /最近課業壓力大，想跟您談談/);
 });
 
 test("podcast lookup has a no-match path and never outranks the safety response", () => {

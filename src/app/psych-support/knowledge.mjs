@@ -217,7 +217,7 @@ function referredArticles(input, state) {
  * source content. State contains only a topic enum and allowlisted catalog IDs.
  * The controller commits selection state only after a completed, uncancelled reply.
  */
-export function routeKnowledge(text, previous = null, { memory: previousMem = null, voice = false } = {}) {
+export function routeKnowledge(text, previous = null, { memory: previousMem = null, voice = false, conversationGuides = {} } = {}) {
   const input = typeof text === "string" ? text.slice(0, 8000) : "";
   const state = previousState(previous);
   const said = traditional(input);
@@ -321,7 +321,7 @@ export function routeKnowledge(text, previous = null, { memory: previousMem = nu
     ? `這輪是程式確認的資料能力邊界回覆，不是首次招呼。本輪沒有載入文章段落；不能把一般常識說成文章內容。先考慮整段對話的安全；仍有危險訊號就遵循核心安全原則，不查文章。沒有安全疑慮時只逐字說下列固定文字，不新增解釋、建議、引文或網址。之前的助理回覆也不是文章正文或經核實的依據。原文連結由程式附上。\n固定文字：${JSON.stringify(script)}`
     : passages.length
       ? `${guideId ? `${KNOWLEDGE.guides.find((g) => g.id === guideId).guidance}\n` : ""}# 本輪檢索到的文章段落\n${GROUNDED_RULES}${passages.some((hit) => SENSITIVE_ARTICLES.has(hit.passage.a)) ? `\n${SENSITIVE_RULE}` : ""}\n\n${passageBlock(passages)}`
-      : guideId ? KNOWLEDGE.guides.find((g) => g.id === guideId).guidance : "這輪只使用常駐原則，不載入文章或案例。";
+      : guideId ? conversationGuides[guideId] ?? KNOWLEDGE.guides.find((g) => g.id === guideId).guidance : "這輪只使用常駐原則，不載入文章或案例。";
   const remembered = script ? "" : memoryRules(memory, guideId);
   return { topic, state: { topic, articleIds: nextIds, topicArticleIds, awaitingMenuChoice, offeredSummary }, route, memory,
     guideId: script ? null : guideId, replyMode: script ? "bounded_script" : passages.length ? "grounded" : "conversation", scriptedText: script,
