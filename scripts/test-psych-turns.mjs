@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createTurnController, createTextMessage, describeRealtimeError } from "../src/app/psych-support/turns.mjs";
+import { CAREGIVER_PODCAST_VARIANT } from "../src/app/psych-support/muer-variant.mjs";
+import { CAREGIVER_PODCASTS } from "../src/app/psych-support/caregiver-podcasts.mjs";
 import { applyTranscriptEvent } from "../src/app/psych-support/transcript.mjs";
 
 const textItem = (id, text = "課業讓我有壓力") => ({ id, type: "message", role: "user", content: [{ type: "input_text", text }] });
@@ -10,11 +13,11 @@ const asr = (id, transcript) => ({ type: "conversation.item.input_audio_transcri
 const created = (id, turnId) => ({ type: "response.created", response: { id, metadata: { turn_id: turnId } } });
 const done = (id) => ({ type: "response.done", response: { id, status: "completed" } });
 function harness(variant) {
-  const sent = [], mic = [], discarded = [], notices = [];
+  const sent = [], mic = [], discarded = [], notices = [], podcastSources = [];
   let now = 1000;
   const ctrl = createTurnController({ variant, send: (e) => sent.push(e), setMicrophoneEnabled: (value) => mic.push(value),
-    onDiscard: (id) => discarded.push(id), onNotice: (notice) => notices.push(notice), now: () => now });
-  return { ctrl, sent, mic, discarded, notices, tick: (ms) => { now += ms; },
+    onDiscard: (id) => discarded.push(id), onNotice: (notice) => notices.push(notice), onPodcastSource: (episode) => podcastSources.push(episode), now: () => now });
+  return { ctrl, sent, mic, discarded, notices, podcastSources, tick: (ms) => { now += ms; },
     replies: () => sent.filter((e) => e.type === "response.create") };
 }
 
@@ -259,6 +262,60 @@ test("the experimental prompt survives ordinary per-turn overrides and leaves bo
       assert.deepEqual(experiment.input, baseline.input);
       assert.equal(experiment.metadata.context_mode, baseline.metadata.context_mode);
       assert.equal(experiment.metadata.safety_mode, baseline.metadata.safety_mode);
+    }
+  }
+});
+
+test("caregiver podcast is scoped to D and exposes catalog links only after its verified reply", () => {
+  const inputs = JSON.parse(readFileSync(new URL("../evals/muer-reference/podcast-recommendation-cases.json", import.meta.url), "utf8"));
+  const text = inputs[0].turns[0].user;
+  const listen = inputs[1].turns[0].user;
+  function request(h, id, message) {
+    const item = textItem(id, message);
+    h.ctrl.submitText(item);
+    h.ctrl.handle(ack(item));
+    return h.replies().at(-1).response;
+  }
+  const c = harness("E_dialogue_style");
+  assert.equal(request(c, "c", text).metadata.podcast_id, undefined);
+  const d = harness(CAREGIVER_PODCAST_VARIANT);
+  const recommendation = request(d, "p1", text);
+  assert.equal(recommendation.metadata.podcast_id, "P01");
+  assert.match(recommendation.instructions, /十一分三十二秒/);
+  assert.deepEqual(d.podcastSources, [null]);
+  d.ctrl.handle(created("r1", "p1"));
+  d.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "r1", transcript: "未核對的節目" });
+  assert.deepEqual(d.podcastSources, [null]);
+  const verified = JSON.parse(recommendation.instructions.split("固定回覆：").at(-1));
+  const transcript = { type: "response.output_audio_transcript.done", response_id: "r1", transcript: verified };
+  d.ctrl.handle(transcript);
+  assert.deepEqual(d.podcastSources, [null, CAREGIVER_PODCASTS.P01]);
+  assert.equal(transcript.transcript, verified);
+  d.ctrl.handle(done("r1"));
+  const listening = request(d, "p2", listen);
+  assert.equal(listening.metadata.knowledge_route, "podcast_listen_only");
+  assert.equal(listening.metadata.podcast_id, undefined);
+  assert.equal(d.podcastSources.at(-1), null);
+  assert.match(listening.instructions, /時間排不開，讓你覺得很煩。我在聽。/);
+});
+
+test("podcast lookup has a no-match path and never outranks the safety response", () => {
+  for (const [input, expectedId, expectedRoute] of [
+    ["我照顧父母時想請假，有 Podcast 推薦嗎？", "P03", "podcast_recommendation"],
+    ["我爸媽住院，沒照顧到很內疚，能推薦 Podcast 嗎？", "P05", "podcast_recommendation"],
+    ["能推薦量子力學 Podcast 嗎？", undefined, "podcast_no_match"],
+    ["我爸媽在住院，我現在有傷害自己的念頭，可以推薦 Podcast 嗎？", undefined, undefined],
+  ]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const item = textItem("topic", input);
+    h.ctrl.submitText(item);
+    h.ctrl.handle(ack(item));
+    const { metadata, input: isolated } = h.replies()[0].response;
+    assert.equal(metadata.podcast_id, expectedId);
+    assert.equal(metadata.knowledge_route, expectedRoute);
+    if (!expectedRoute) {
+      assert.equal(metadata.safety_mode, "self");
+      assert.deepEqual(isolated, []);
     }
   }
 });

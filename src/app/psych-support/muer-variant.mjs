@@ -1,11 +1,15 @@
+import { PODCAST_RUNTIME_GUIDANCE } from "./caregiver-podcasts.mjs";
+
 export const BASELINE_VARIANT = "C_core_file_routing";
 export const MUER_VARIANT = "D_muer_reference";
 
 export const DIALOGUE_STYLE_VARIANT = "E_dialogue_style";
+export const CAREGIVER_PODCAST_VARIANT = "F_caregiver_podcasts";
 
 const EXPERIMENTS = new Map([
   ["muer", MUER_VARIANT],
   ["dialogue-style", DIALOGUE_STYLE_VARIANT],
+  ["caregiver-podcasts", CAREGIVER_PODCAST_VARIANT],
 ]);
 
 export function psychVariant(url) {
@@ -38,8 +42,9 @@ export const DIALOGUE_STYLE_GUIDANCE = `# 繁中口語與話輪順序
 - 順序：只想聊時，承接事實 → 停。被更正時，簡短承認 → 換回對方的詞 → 停。主動要分析且明說不知道先後時，整理已知衝突 → 給一個能確認時限或彈性的動作；有未知條件就保留條件。只有對方要求時才代寫一句話。`;
 
 export function instructionsForVariant(instructions, variant) {
-  if (variant === DIALOGUE_STYLE_VARIANT) {
-    return `${instructions}\n\n${MUER_GUIDANCE}\n\n${DIALOGUE_STYLE_GUIDANCE}`;
+  if (variant === DIALOGUE_STYLE_VARIANT || variant === CAREGIVER_PODCAST_VARIANT) {
+    const dialogue = `${instructions}\n\n${MUER_GUIDANCE}\n\n${DIALOGUE_STYLE_GUIDANCE}`;
+    return variant === CAREGIVER_PODCAST_VARIANT ? `${dialogue}\n\n${PODCAST_RUNTIME_GUIDANCE}` : dialogue;
   }
   return variant === MUER_VARIANT ? `${instructions}\n\n${MUER_GUIDANCE}` : instructions;
 }

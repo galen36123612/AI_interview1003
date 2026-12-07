@@ -6,6 +6,7 @@ import Image from "next/image";
 import Transcript from "@/app/components/Transcript";
 import { TranscriptItem } from "@/app/types";
 import { psychSessionEndpoint, psychVariant } from "./muer-variant.mjs";
+import type { CAREGIVER_PODCASTS } from "./caregiver-podcasts.mjs";
 import { PSYCH_SUPPORT_GREETING } from "./policy.mjs";
 import { createTurnController, createTextMessage, describeRealtimeError, REPLY_DELAY_MS } from "./turns.mjs";
 
@@ -46,6 +47,7 @@ export default function PsychSupportClient() {
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const [speaking, setSpeaking] = useState(false);
   const [listening, setListening] = useState(false);
+  const [podcastSource, setPodcastSource] = useState<(typeof CAREGIVER_PODCASTS)["P01"] | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const draftRef = useRef("");
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -77,6 +79,7 @@ export default function PsychSupportClient() {
     streamRef.current = null;
     if (audioRef.current) { audioRef.current.pause(); audioRef.current.srcObject = null; }
     audioRef.current = null;
+    setPodcastSource(null);
     setInputNotice(""); setTyping(false);
     setStatus("idle"); setSpeaking(false); setListening(false); setPlaybackBlocked(false);
     setIsPTTActive(false); setIsPTTUserSpeaking(false);
@@ -142,6 +145,7 @@ export default function PsychSupportClient() {
         }, SESSION_LIMIT_MS);
         turnsRef.current = createTurnController({
           variant,
+          onPodcastSource: setPodcastSource,
           initialConcern: concernRef.current,
           onConcernChange: (concern: string | null) => {
             const next = concern && ["check", "self", "self_confirm", "others", "medical", "home"].includes(concern) ? (concern as Concern) : null;
@@ -303,6 +307,13 @@ export default function PsychSupportClient() {
           </button>
         </div>
       </div>
+      {podcastSource && (
+        <aside aria-label="本輪推薦節目" className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
+          <span className="font-medium">本輪推薦節目</span>
+          <a className="text-sky-800 underline" href={podcastSource.podcastUrl} target="_blank" rel="noreferrer">{podcastSource.title}</a>
+          <a className="text-sky-800 underline" href={podcastSource.segmentUrl} target="_blank" rel="noreferrer">回聽 {podcastSource.range}</a>
+        </aside>
+      )}
       <div className="relative flex min-h-0 flex-1 gap-2 overflow-hidden px-2">
         <Transcript transcriptItems={transcriptItems} userText={draft} setUserText={updateDraft}
           onSendMessage={() => sendText()} canSend={status !== "connecting" && configured !== false} downloadRecording={() => undefined}
