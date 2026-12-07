@@ -98,7 +98,7 @@ test("homepage and default agent use psychological support without the old inter
     assert.equal(existsSync(new URL(`../src/app/data/interviewCoach${file}.ts`, import.meta.url)), false);
   }
   const client = source("psych-support/PsychSupportClient.tsx");
-  assert.match(client, /fetch\(sessionEndpoint\(variant\)/);
+  assert.match(client, /fetch\(psychSessionEndpoint\(experimentUrl\)/);
   assert.match(client, /PSYCH_SUPPORT_GREETING/);
   assert.doesNotMatch(client, /interview|面試陪練|暫時不練習面試|fetch\("\/api\/psych/);
   assert.match(source("api/session/route.ts"), /createPsychSession\(request, process.env.OPENAI_API_KEY\)/);
@@ -122,7 +122,7 @@ test("same-origin check supports public host aliases without trusting forwarded-
 
 test("A/B selects the prompt sent in the WebRTC session and keeps the baseline default", async () => {
   const { instructions: baselineInstructions, ...baselineSettings } = sessionConfiguration();
-  for (const [query, enabled] of [["", false], ["?variant=other", false], ["?variant=muer", true]]) {
+  for (const [query, enabled, style] of [["", false, false], ["?variant=other", false, false], ["?variant=muer", true, false], ["?variant=dialogue-style", true, true]]) {
     const result = await createPsychSession(new Request(`https://preview.example/api/session${query}`, {
       method: "POST", body: SDP,
       headers: { origin: "https://preview.example", "content-type": "application/sdp", "x-psych-preview-connect": "1" },
@@ -131,6 +131,7 @@ test("A/B selects the prompt sent in the WebRTC session and keeps the baseline d
       assert.deepEqual(settings, baselineSettings);
       assert.equal(instructions.startsWith(baselineInstructions), true);
       assert.equal(instructions.includes("日常對話補充原則"), enabled);
+      assert.equal(instructions.includes("繁中口語與話輪順序"), style);
       if (!enabled) assert.equal(instructions, baselineInstructions);
       return new Response(SDP);
     });
