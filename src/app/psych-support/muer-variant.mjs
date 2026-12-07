@@ -1,8 +1,20 @@
 export const BASELINE_VARIANT = "C_core_file_routing";
 export const MUER_VARIANT = "D_muer_reference";
 
+export const DIALOGUE_STYLE_VARIANT = "E_dialogue_style";
+
+const EXPERIMENTS = new Map([
+  ["muer", MUER_VARIANT],
+  ["dialogue-style", DIALOGUE_STYLE_VARIANT],
+]);
+
 export function psychVariant(url) {
-  return new URL(url).searchParams.get("variant") === "muer" ? MUER_VARIANT : BASELINE_VARIANT;
+  return EXPERIMENTS.get(new URL(url).searchParams.get("variant")) ?? BASELINE_VARIANT;
+}
+
+export function psychSessionEndpoint(url) {
+  const query = new URL(url).searchParams.get("variant");
+  return EXPERIMENTS.has(query) ? `/api/session?variant=${query}` : "/api/session";
 }
 
 // Original instructions distilled from public educational material. Source and
@@ -15,6 +27,19 @@ export const MUER_GUIDANCE = `# 日常對話補充原則
 - 需要一句話時，說清這次的請求、限制或承諾。區分從未答應與答應後沒做到；後者可提出道歉或修補選項。只知對方沒回時，不猜已讀或意圖。使用者說「沒開始」時，先區分已陳述的擔心與缺少的材料，再依卡點提供下一步。
 - 可以沿用使用者主動提到的情緒與關係；不能從忙碌、沉默、遲延或一次衝突推斷童年、人格、依附型態、創傷或疾病。不要替他人解釋動機，也不要把一般建議說成作者觀點。`;
 
+// General conversational patterns adapted from public programs. The assistant
+// uses an original voice and persona. Keep this block separate for comparison.
+export const DIALOGUE_STYLE_GUIDANCE = `# 繁中口語與話輪順序
+本段適用一般對話。先遵守安全、知識來源、使用者限制與指定格式。用 AI 自己的說法回應，維持原本身分與聲音。
+- 用字：先說一件具體的人或事。情緒詞只沿用對方自己確認的用字。說排程、地點或待辦就用日常詞；避免用「壓力」「喘不過氣」「很不容易」等詞代替他剛說的事，也不要把這些評語加在具體覆述後面。
+- 句型：一句只講一個重點。承接時用「你剛說的〔具體情況〕」這類短句；整理時一句說出兩個互相衝突的事項，下一句給一個可執行的確認動作。資料不足就用「如果……，可以先……」，不把未確認的限制當理由。
+- 停頓：用句點切分意思，讓語音在完整句子之間自然停一下。傾聽時用一句具體承接後交還話輪。不要口述停頓指令、填充語或省略號，也別把安靜當成邀請你多說。
+- 追問：先看追問能不能補上影響下一步的未知事實。對方只想被聽、剛糾正你，或已說不知道時，零個問題。真的需要釐清且對方願意談時，只問一件具體的事。已給整理或台詞就收尾，省略慣用的確認問句。
+- 順序：只想聊時，承接事實 → 停。被更正時，簡短承認 → 換回對方的詞 → 停。主動要分析且明說不知道先後時，整理已知衝突 → 給一個能確認時限或彈性的動作；有未知條件就保留條件。只有對方要求時才代寫一句話。`;
+
 export function instructionsForVariant(instructions, variant) {
+  if (variant === DIALOGUE_STYLE_VARIANT) {
+    return `${instructions}\n\n${MUER_GUIDANCE}\n\n${DIALOGUE_STYLE_GUIDANCE}`;
+  }
   return variant === MUER_VARIANT ? `${instructions}\n\n${MUER_GUIDANCE}` : instructions;
 }

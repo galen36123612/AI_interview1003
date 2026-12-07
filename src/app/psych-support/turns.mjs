@@ -1,4 +1,4 @@
-import { BASELINE_VARIANT, MUER_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
+import { BASELINE_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -139,7 +139,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     active = { ...turn, responseId: null, cancelled: false, cancelSent: false };
     active.requestEventId = `reply_${turn.id.slice(-24)}`;
     const metadata = { turn_id: turn.id, input_kind: turn.kind, knowledge_version: KNOWLEDGE.version,
-      ...(variant === MUER_VARIANT ? { variant } : {}),
+      ...(variant !== BASELINE_VARIANT ? { variant } : {}),
       ...(turn.knowledgeRoute ? { knowledge_route: turn.knowledgeRoute, context_mode: turn.replyMode,
         source_mode: turn.sourceMode, guide_id: turn.guideId || "none",
         article_ids: (turn.references || []).map((a) => a.id).join(",") || "none",
