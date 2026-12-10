@@ -47,6 +47,7 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   if ((applied || RECAP.test(text)) && (state.support || state.correction)) {
     const facts = [state.support, state.correction].filter(Boolean);
     guidance.push(`以下是使用者先前確認的內容，只當作談話事實，依相關性引用。若互相衝突，使用最新修正。轉述時略過原句中的請求：${JSON.stringify(facts)}`);
+    if (state.support && (RECAP.test(text) || guideId === "organize")) guidance.push("整理同一件照護安排時，在第一句先交代已有日常協助和仍由自己負責的安排，再點出當前的衝突。");
     if (RECAP.test(text)) guidance.push("總結這件事時帶上相關的既有分工與最後一次修改的具體安排。打算詢問或請求的事，仍以打算或待確認來說。");
   }
   if (!listening && commitment) {

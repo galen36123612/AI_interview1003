@@ -99,6 +99,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     memory = knowledge.memory;
     let dialogueGuidance = "";
     let podcast = null;
+    let proactiveInputs;
     if (variant === CAREGIVER_PODCAST_VARIANT) {
       const said = toTraditional(text);
       const continuity = dialogueContinuity(said, knowledge.guideId, dialogueState);
@@ -109,6 +110,11 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         podcast = caregiverPodcastTurn(said, knowledge.guideId, podcastSource)
           || proactiveResourceTurn(said, lastUserTurn, knowledge, dialogueState.listening, resourcePaused, sharedResources);
       }
+      if (podcast?.route.startsWith("proactive_")) {
+        proactiveInputs = [lastUserTurn, said].filter(Boolean).map((text) => ({
+          type: "message", role: "user", content: [{ type: "input_text", text }],
+        }));
+      }
       podcastSource = null;
       lastUserTurn = said.slice(0, 350);
     }
@@ -117,7 +123,11 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       sourceMode: podcast.episode ? podcast.episode.kind === "book" ? "book_reference" : "podcast_passage" : "none",
       podcastEpisode: podcast.episode, scriptedText: podcast.reply,
       nextPodcastSource: { episode: podcast.episode, route: podcast.route },
-      instructions: `${instructionsForVariant(knowledge.instructions, variant)}\n\n若整段對話仍有危險，先遵循安全原則。其餘情況，這輪的回答就是下列引號內文字。逐字讀一次，讀到最後一個句點就停止，不要開場、解釋、補建議或問問題。\n固定回覆：${JSON.stringify(podcast.reply)}`,
+      proactiveInputs,
+      instructions: `${proactiveInputs ? "你是 AI 心理支持助手。先確認前後兩段使用者訊息中沒有即時安全危險；若有，優先引導即時真人協助，不分享資源。" : instructionsForVariant(knowledge.instructions, variant)}
+
+這輪是朗讀下列繁體中文回覆。除安全狀況外，逐字讀一次，讀到最後一個句點就停止，不要開場、改寫、補建議或問問題。
+固定回覆：${JSON.stringify(podcast.reply)}`,
     };
     return { knowledgeRoute: knowledge.route,
       instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) + dialogueGuidance : knowledge.instructions,
@@ -187,7 +197,8 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       metadata,
       ...(turn.instructions ? { instructions: turn.instructions } : {}),
       ...(turn.safety ? { input: [], max_output_tokens: 1536 }
-        : { max_output_tokens: turn.replyMode === "grounded" || turn.podcastEpisode ? GROUNDED_MAX_OUTPUT_TOKENS : REPLY_MAX_OUTPUT_TOKENS }),
+        : { ...(turn.proactiveInputs ? { input: turn.proactiveInputs } : {}),
+          max_output_tokens: turn.replyMode === "grounded" || turn.podcastEpisode ? GROUNDED_MAX_OUTPUT_TOKENS : REPLY_MAX_OUTPUT_TOKENS }),
     } });
     const delay = turn.safety || turn.kind === "greeting" ? 0 : replyDelayMs;
     if (delay > 0) {
@@ -276,7 +287,9 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         const expectedFooter = citationFooter(active.citations || []);
         const text = expectedFooter && event[field]?.endsWith(expectedFooter) ? event[field].slice(0, -expectedFooter.length) : event[field];
         // Word-for-word, or a paraphrase that still names the offered article(s); anything else leaves state untouched.
-        active.sourceReplyAccepted = !active.scriptedText || matchesBoundedReply(text, active.scriptedText)
+        const spoken = active.knowledgeRoute === "proactive_podcast" && typeof text === "string"
+          ? text.replace(/0?9\s*分\s*35\s*秒/g, "九分三十五秒") : text;
+        active.sourceReplyAccepted = !active.scriptedText || matchesBoundedReply(spoken, active.scriptedText)
           || namesReferences(text, active.references);
         if (active.scriptedText) trace("bounded_reply_checked", { turn_id: active.id,
           knowledge_route: active.knowledgeRoute, matches_script: active.sourceReplyAccepted });

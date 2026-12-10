@@ -405,6 +405,7 @@ test("D offers one verified resource when relevant, and pauses after a refusal",
   }
   assert.equal(request("help", "想跟主管提個要求，但不知道怎麼開口，有點不好意思。").podcast_id, "P03");
   assert.equal(h.podcastSources.at(-1)?.id, "P03");
+  assert.deepEqual(h.replies()[0].response.input.map((m) => m.role), ["user"]);
   assert.equal(request("again", "想跟主管提個要求，但不知道怎麼開口，有點不好意思。").podcast_id, undefined);
   assert.equal(request("stop", "先不用聽，給我一句可以說的話。").podcast_id, undefined);
   request("report", "我做報告的資料都齊了，但怕做不好。");
@@ -424,6 +425,9 @@ test("D shares the reviewed book for a recurring start barrier, never for missin
     h.ctrl.submitText(explore); h.ctrl.handle(ack(explore));
     const reply = h.replies().at(-1).response;
     assert.equal(reply.metadata.book_source_id, expectedId);
-    if (expectedId) assert.match(reply.instructions, /李東龜的《卡住你的不是懶惰，是情緒》/);
+    if (expectedId) {
+      assert.match(reply.instructions, /李東龜的《卡住你的不是懶惰，是情緒》/);
+      assert.deepEqual(reply.input.map((m) => m.content[0].text), [first, "我想弄懂自己為什麼總是不敢開始。"]);
+    }
   }
 });
