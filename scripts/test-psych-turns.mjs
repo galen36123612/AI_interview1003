@@ -360,3 +360,70 @@ test("podcast lookup has a no-match path and never outranks the safety response"
     }
   }
 });
+
+test("D retains the latest correction and care split in a subsequent summary", () => {
+  const h = harness(CAREGIVER_PODCAST_VARIANT);
+  function request(id, text) {
+    const item = textItem(id, text);
+    h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created(id, id));
+    const reply = h.replies().at(-1).response;
+    h.ctrl.handle(done(id));
+    return reply;
+  }
+  request("care", "已經有人協助日常照護，但安排回診還是我負責。");
+  request("fix", "更正一下，會議我可以照常出席，只要提早十分鐘離開。");
+  const recap = request("recap", "用一句話整理一下我現在的安排。").instructions;
+  assert.match(recap, /有人協助日常照護/);
+  assert.match(recap, /提早十分鐘離開/);
+  assert.match(recap, /以打算或待確認來說/);
+  request("topic", "換個話題，我要整理自己的讀書時間。");
+  assert.doesNotMatch(request("recap2", "用一句話整理我的安排。").instructions, /提早十分鐘離開/);
+});
+
+test("D changes its follow-up guidance depending on whether a commitment was made", () => {
+  for (const [text, expected] of [
+    ["我當下就說我去不了。可以問我一個問題。", /當時已說沒辦法幫忙/],
+    ["我答應會去，但當天忘記了。可以問我一個問題。", /曾經答應但沒做到/],
+  ]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const item = textItem("choice", text);
+    h.ctrl.submitText(item); h.ctrl.handle(ack(item));
+    assert.match(h.replies()[0].response.instructions, expected);
+  }
+});
+
+test("D offers one verified resource when relevant, and pauses after a refusal", () => {
+  const h = harness(CAREGIVER_PODCAST_VARIANT);
+  function request(id, text) {
+    const item = textItem(id, text);
+    h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created(id, id));
+    const reply = h.replies().at(-1).response;
+    const scripted = reply.instructions.split("固定回覆：")[1];
+    if (scripted) h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: id, transcript: JSON.parse(scripted) });
+    h.ctrl.handle(done(id));
+    return reply.metadata;
+  }
+  assert.equal(request("help", "想跟主管提個要求，但不知道怎麼開口，有點不好意思。").podcast_id, "P03");
+  assert.equal(h.podcastSources.at(-1)?.id, "P03");
+  assert.equal(request("again", "想跟主管提個要求，但不知道怎麼開口，有點不好意思。").podcast_id, undefined);
+  assert.equal(request("stop", "先不用聽，給我一句可以說的話。").podcast_id, undefined);
+  request("report", "我做報告的資料都齊了，但怕做不好。");
+  assert.equal(request("explore", "我想弄懂自己為什麼總是不敢開始。").book_source_id, undefined);
+});
+
+test("D shares the reviewed book for a recurring start barrier, never for missing materials", () => {
+  for (const [first, expectedId] of [
+    ["我做報告的資料都齊了，但怕做不好。", "P07"],
+    ["我做報告，但一直沒收到資料。", undefined],
+    ["我做報告的資料幾乎都有，但少了一張圖。", undefined],
+  ]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const facts = textItem("facts", first);
+    h.ctrl.submitText(facts); h.ctrl.handle(ack(facts)); h.ctrl.handle(created("facts", "facts")); h.ctrl.handle(done("facts"));
+    const explore = textItem("explore", "我想弄懂自己為什麼總是不敢開始。");
+    h.ctrl.submitText(explore); h.ctrl.handle(ack(explore));
+    const reply = h.replies().at(-1).response;
+    assert.equal(reply.metadata.book_source_id, expectedId);
+    if (expectedId) assert.match(reply.instructions, /李東龜的《卡住你的不是懶惰，是情緒》/);
+  }
+});

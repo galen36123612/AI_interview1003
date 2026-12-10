@@ -29,8 +29,20 @@ export const CAREGIVER_PODCASTS = {
   },
 };
 
-const EPISODE_REQUEST = /(?:podcast|播客|音頻節目|哪[一個]?集|哪[一個]?期|聽一集|推薦.{0,12}節目|周慕姿.{0,15}放心說)/i;
-const WANTS_REFERENCE = /推薦|哪[一個]?[集期段]|聽什麼|有沒有|可以聽|想聽|適合聽|集名|時間碼/;
+const REPORT_BOOK = {
+  kind: "book",
+  id: "P07",
+  title: "卡住你的不是懶惰，是情緒",
+  podcastUrl: "https://store.linkingbooks.com.tw/product/149432",
+  segmentUrl: "https://www.youtube.com/watch?v=4JnwCm02_yc&t=145s",
+  range: "02:25–02:51",
+  summary: "周慕姿在訪談中分享李東龜的書，提到大學生拖到截止前才交報告的例子。",
+};
+
+/** @typedef {(typeof CAREGIVER_PODCASTS)["P01"] | typeof REPORT_BOOK} Resource */
+
+const EPISODE_REQUEST = /(?:podcast|播客|音頻節目|哪[一個]?集|哪[一個]?期|聽一集|(?:推薦|找).{0,22}節目|周慕姿.{0,15}放心說)/i;
+const WANTS_REFERENCE = /推薦|哪[一個]?[集期段]|聽什麼|有沒有|可以聽|想聽|適合聽|集名|時間碼|(?:想|要)找/;
 const LISTEN_ONLY = /只想(?:講|說|聊)|先聽(?:我|就好)|陪我聽/;
 const FAMILY = /爸媽|父母|爸爸|媽媽|家人|長輩/;
 const CARE = /照顧|照護|住院|跑院|跑醫院|就醫|陪診|看診/;
@@ -39,6 +51,35 @@ const SEGMENT_POINTER = /(?:剛(?:才|剛)|先前|前面|上次).{0,8}(?:[這那
 const UNSUPPORTED_DETAIL = /後一段|其他段|整集|逐字|原話|原文|全文|(?:第[一二三四五六七八九十\d]+集)|(?:\d+\s*(?:[:：]\d+|分))/;
 const NO_MORE_EPISODES = /(?:沒有|找不到|查不到).{0,14}(?:直接|就|告訴)|(?:先)?(?:不|別|不用|不要)(?:再|另外)?推薦(?:其他)?(?:集|節目)/;
 const NO_MATCH_REPLY = "我手邊沒有核對到符合你這個需求的 Podcast 段落。";
+const DECLINES_RESOURCE = /(?:先|暫時|現在)?(?:不想|不用|不要|不必|別)(?:再|另外)?(?:推薦|分享|看書|聽(?:節目|播客|podcast)?)(?!我說)|(?:先|暫時)不用(?:了|[，,。\s]|$)/i;
+const RESUMES_RESOURCE = /(?:還是|現在|改成|那我|可以).{0,8}(?:想聽|想看|推薦一|分享一)|(?:推薦|給我)(?:一|個|一本|一集)/;
+const REQUEST_HELP = /(?:主管|老闆).{0,30}(?:開口|求助|提要求|不好意思)|(?:開口|求助).{0,20}(?:主管|老闆)/;
+const HESITATES = /不好意思|不敢|猶豫|難開口|怎麼開口/;
+const EXPLORING = /弄懂|想知道.{0,6}為什麼|理解.{0,8}(?:自己|原因)|常發生/;
+const ACADEMIC = /報告|作業|課業/;
+const READY_BUT_STUCK = /(?:圖表|資料).{0,10}(?:齊|都有|都有了)|有東西.{0,10}(?:不敢|不想|沒辦法)開始/;
+const BLOCKED_BY_MATERIAL = /少了.{0,12}(?:圖|資料|檔案)|(?:還沒|沒有)收到.{0,10}(?:圖|資料|檔案)/;
+const DIRECT_TASK = /只.{0,5}(?:一句|整理|分析)|(?:給|幫|替)我.{0,8}(?:一句|台詞|寫)|幫我.{0,8}整理|先聽我說|先讓我說完/;
+const ORDINARY_ROUTES = new Set(["core_only", "wording", "organize"]);
+
+/** Only route proactive sharing for an evidenced need and an ordinary turn. */
+export function proactiveResourceTurn(text, previous, knowledge, listening, paused, shared) {
+  if (paused || listening || DIRECT_TASK.test(text) || !ORDINARY_ROUTES.has(knowledge.route)) return null;
+  if (REQUEST_HELP.test(text) && HESITATES.test(text) && !shared.has("P03")) {
+    const episode = CAREGIVER_PODCASTS.P03;
+    return { route: "proactive_podcast", episode, reply: `可以先把你需要調整的時間說清楚，再看主管怎麼回。我可以分享周慕姿談怎麼開口提要求的那一集，從${episode.spokenStart}開始。` };
+  }
+  if (EXPLORING.test(text) && ACADEMIC.test(previous) && READY_BUT_STUCK.test(previous)
+    && !BLOCKED_BY_MATERIAL.test(text) && !BLOCKED_BY_MATERIAL.test(previous) && !shared.has(REPORT_BOOK.id)) {
+    return { route: "proactive_book", episode: REPORT_BOOK, reply: `可以先留意，你一想到要開始時，最擔心發生什麼。如果你想多看一個例子，我可以分享李東龜的《${REPORT_BOOK.title}》，周慕姿在訪談裡談過書中大學生拖到截止前才交報告的例子。` };
+  }
+  return null;
+}
+
+export function updateResourcePreference(text, paused) {
+  if (DECLINES_RESOURCE.test(text)) return true;
+  return paused && !RESUMES_RESOURCE.test(text);
+}
 
 export const PODCAST_RUNTIME_GUIDANCE = `# 節目推薦規則
 只有當次回覆帶入專案核對的節目時，才可以提供正式集名、段落時間或節目內容。來源連結由介面顯示，不口述網址。使用者想先被聽時，先承接並留出話輪。節目可供理解與陪伴，不承諾改善或取代照顧安排、安全協助及專業照護。`;
