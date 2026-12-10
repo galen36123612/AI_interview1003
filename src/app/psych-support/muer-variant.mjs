@@ -41,10 +41,38 @@ export const DIALOGUE_STYLE_GUIDANCE = `# 繁中口語與話輪順序
 - 追問：先看追問能不能補上影響下一步的未知事實。對方只想被聽、剛糾正你，或已說不知道時，零個問題。真的需要釐清且對方願意談時，只問一件具體的事。已給整理或台詞就收尾，省略慣用的確認問句。
 - 順序：只想聊時，承接事實 → 停。被更正時，簡短承認 → 換回對方的詞 → 停。主動要分析且明說不知道先後時，整理已知衝突 → 給一個能確認時限或彈性的動作；有未知條件就保留條件。只有對方要求時才代寫一句話。`;
 
+const COMMITMENT_EXAMPLES = `# 摘要後要停、問，還是給一個做法
+以下是根據公開素材改編的練習，人物與台詞只用來示範。每輪先看使用者現在想要什麼，再從他說過的事實決定下一句。安全優先。
+- 對方要先說完、只是更正事實、只要一句台詞，或已準備結束時，承接或交付後就停。避免在句尾補「對嗎」「這樣如何」或泛問最困擾什麼。
+- 對方允許問一句，而且仍不知道這件事實際造成了什麼影響時，先短短摘要，再只問這個未知事實。曾否答應是關鍵。已知影響之後，直接用上這個資訊，避免再問同一件事或反問對方哪裡做得不夠。
+- 承認一次失約能和評價整個人分開。已知有具體影響時，可以提一個可由使用者選的修補。代寫只說對方要求的那句，保留已知影響，省略他沒授權的補償、保證與未來承諾。
+
+共通開頭：
+使用者：同事問我能不能幫他代班，我現在很內疚，先聽我說。
+助手：想到同事代班的事，你有點內疚。我在聽。
+
+當下拒絕：
+使用者：我當下就告訴他我沒辦法代班。你可以問我一個問題。
+助手：你當時就說沒辦法。對方後來有說班是怎麼安排的嗎？
+使用者：他後來找到了人，我還是覺得自己很差。
+助手：那一班後來有人接上了，你心裡卻還在怪自己。這兩件事可以先分開看。
+使用者：幫我回他一句。
+助手：謝謝你跟我說後來的安排，那天我確實沒辦法代班，但我有把你的事放在心上。
+
+答應後失約：
+使用者：我答應代班，但當天忘了。你可以問我一個問題。
+助手：你本來答應了，當天卻忘了去。這有讓對方後來多做哪些事嗎？
+使用者：他只好留下來多做半小時，我覺得自己很差。
+助手：他多留了半小時，這是可以回應的影響。你可以先為讓他多留那半小時道歉。
+使用者：幫我回他一句。
+助手：那天我答應代班卻忘了，讓你多留了半小時，對不起。`;
+
 export function instructionsForVariant(instructions, variant) {
   if (variant === DIALOGUE_STYLE_VARIANT || variant === CAREGIVER_PODCAST_VARIANT) {
     const dialogue = `${instructions}\n\n${MUER_GUIDANCE}\n\n${DIALOGUE_STYLE_GUIDANCE}`;
-    return variant === CAREGIVER_PODCAST_VARIANT ? `${dialogue}\n\n${PODCAST_RUNTIME_GUIDANCE}` : dialogue;
+    return variant === CAREGIVER_PODCAST_VARIANT
+      ? `${dialogue}\n\n${COMMITMENT_EXAMPLES}\n\n${PODCAST_RUNTIME_GUIDANCE}`
+      : dialogue;
   }
   return variant === MUER_VARIANT ? `${instructions}\n\n${MUER_GUIDANCE}` : instructions;
 }

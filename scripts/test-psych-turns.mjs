@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createTurnController, createTextMessage, describeRealtimeError } from "../src/app/psych-support/turns.mjs";
 import { CAREGIVER_PODCAST_VARIANT } from "../src/app/psych-support/muer-variant.mjs";
 import { CAREGIVER_PODCASTS } from "../src/app/psych-support/caregiver-podcasts.mjs";
+import { sessionConfiguration } from "../src/app/psych-support/session.mjs";
 import { applyTranscriptEvent } from "../src/app/psych-support/transcript.mjs";
 
 const textItem = (id, text = "課業讓我有壓力") => ({ id, type: "message", role: "user", content: [{ type: "input_text", text }] });
@@ -304,6 +305,23 @@ test("caregiver podcast is scoped to D and exposes catalog links only after its 
   assert.equal(listening.metadata.podcast_id, undefined);
   assert.equal(d.podcastSources.at(-1), null);
   assert.match(listening.instructions, /時間排不開，讓你覺得很煩。我在聽。/);
+});
+
+test("commitment few-shots are present in D's session and ordinary turns only", () => {
+  assert.match(sessionConfiguration(CAREGIVER_PODCAST_VARIANT).instructions, /摘要後要停、問，還是給一個做法/);
+  for (const variant of [undefined, "D_muer_reference", "E_dialogue_style"]) {
+    assert.doesNotMatch(sessionConfiguration(variant).instructions, /答應後失約：/);
+  }
+  for (const [text, expected] of [
+    ["我答應幫忙但忘記了，可以問我一個問題。", true],
+    ["推薦一篇關於校園霸凌的文章", false],
+    ["我現在有傷害自己的念頭", false],
+  ]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const item = textItem("compare", text);
+    h.ctrl.submitText(item); h.ctrl.handle(ack(item));
+    assert.equal(/答應後失約：/.test(h.replies()[0].response.instructions), expected);
+  }
 });
 
 test("a cancelled or unverified reply cannot ground the next podcast response", () => {
