@@ -1,4 +1,6 @@
-import { BASELINE_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
+import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
+import { caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
+import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -38,6 +40,7 @@ export const REPLY_DELAY_MS = 1500;
  *   setMicrophoneEnabled: (enabled: boolean) => void,
  *   onDiscard: (id: string) => void,
  *   onNotice: (notice: string) => void,
+ *   onPodcastSource?: (episode: import("./caregiver-podcasts.mjs").Resource | null) => void,
  *   now?: () => number,
  *   onTrace?: ((record: Record<string, unknown>) => void) | null,
  *   variant?: string,
@@ -48,7 +51,7 @@ export const REPLY_DELAY_MS = 1500;
  *   cancelScheduled?: (handle: unknown) => void,
  * }} options
  */
-export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, now = Date.now, onTrace = diagnosticSink(),
+export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, onPodcastSource = () => {}, now = Date.now, onTrace = diagnosticSink(),
   variant = BASELINE_VARIANT, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
   const trace = createDiagnosticEmitter(onTrace, now);
   let pending = null;
@@ -64,6 +67,11 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   // Carried in from the previous connection by the caller so a reconnect never clears an open concern.
   let safetyConcern = initialConcern;
   let knowledgeState = { topic: null, articleIds: [] };
+  let podcastSource = null;
+  let dialogueState = {};
+  let recentUserTurns = [];
+  let resourcePaused = false;
+  const sharedResources = new Set();
   // Rejected feeling labels and the question streak; kept for the whole connection, also across safety turns.
   let memory = null;
   const audioItems = new Set();
@@ -75,17 +83,54 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   let eventSequence = 0;
 
   const contextFor = (text, kind = "text") => {
+    if (variant === CAREGIVER_PODCAST_VARIANT) onPodcastSource(null);
     const result = selectSafetyResponse(text, safetyConcern);
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
       knowledgeState = { topic: null, articleIds: [] };
+      podcastSource = null; dialogueState = {}; recentUserTurns = [];
       return { safety: result.mode, instructions: result.instructions };
     }
-    const knowledge = routeKnowledge(text, knowledgeState, { memory, voice: kind === "voice" });
+    const knowledge = routeKnowledge(text, knowledgeState, {
+      memory, voice: kind === "voice",
+      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : undefined,
+    });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
+    let dialogueGuidance = "";
+    let podcast = null;
+    let proactiveInputs;
+    if (variant === CAREGIVER_PODCAST_VARIANT) {
+      const said = toTraditional(text);
+      const continuity = dialogueContinuity(said, knowledge.guideId, dialogueState);
+      dialogueState = continuity.state;
+      dialogueGuidance = continuity.guidance;
+      resourcePaused = updateResourcePreference(said, resourcePaused);
+      if (!resourcePaused && knowledge.replyMode === "conversation") {
+        podcast = caregiverPodcastTurn(said, knowledge.guideId, podcastSource)
+          || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources);
+      }
+      if (podcast?.route.startsWith("proactive_")) {
+        proactiveInputs = [...recentUserTurns, said].map((text) => ({
+          type: "message", role: "user", content: [{ type: "input_text", text }],
+        }));
+      }
+      podcastSource = null;
+      recentUserTurns = [...recentUserTurns.slice(-1), said.slice(0, 350)];
+    }
+    if (podcast) return {
+      knowledgeRoute: podcast.route, replyMode: "bounded_script",
+      sourceMode: podcast.episode ? podcast.episode.kind === "book" ? "book_reference" : "podcast_passage" : "none",
+      podcastEpisode: podcast.episode, scriptedText: podcast.reply,
+      nextPodcastSource: { episode: podcast.episode, route: podcast.route },
+      proactiveInputs,
+      instructions: `${proactiveInputs ? "你是 AI 心理支持助手。先確認前後兩段使用者訊息中沒有即時安全危險；若有，優先引導即時真人協助，不分享資源。" : instructionsForVariant(knowledge.instructions, variant)}
+
+這輪是朗讀下列繁體中文回覆。除安全狀況外，逐字讀一次，讀到最後一個句點就停止，不要開場、改寫、補建議或問問題。
+固定回覆：${JSON.stringify(podcast.reply)}`,
+    };
     return { knowledgeRoute: knowledge.route,
-      instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) : knowledge.instructions,
+      instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) + dialogueGuidance : knowledge.instructions,
       guideId: knowledge.guideId, replyMode: knowledge.replyMode, sourceMode: knowledge.sourceMode,
       references: knowledge.references, citations: knowledge.citations, passageIds: knowledge.passageIds, nextKnowledgeState: knowledge.state, scriptedText: knowledge.scriptedText };
   };
@@ -144,13 +189,16 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         source_mode: turn.sourceMode, guide_id: turn.guideId || "none",
         article_ids: (turn.references || []).map((a) => a.id).join(",") || "none",
         passage_ids: (turn.passageIds || []).join(",") || "none" } : {}),
+      ...(turn.podcastEpisode ? turn.podcastEpisode.kind === "book" ? { book_source_id: turn.podcastEpisode.id }
+        : { podcast_id: turn.podcastEpisode.id } : {}),
       ...(turn.safety ? { safety_mode: turn.safety } : {}) };
     active.metadata = metadata;
     const request = () => emit({ type: "response.create", event_id: active.requestEventId, response: {
       metadata,
       ...(turn.instructions ? { instructions: turn.instructions } : {}),
       ...(turn.safety ? { input: [], max_output_tokens: 1536 }
-        : { max_output_tokens: turn.replyMode === "grounded" ? GROUNDED_MAX_OUTPUT_TOKENS : REPLY_MAX_OUTPUT_TOKENS }),
+        : { ...(turn.proactiveInputs ? { input: turn.proactiveInputs } : {}),
+          max_output_tokens: turn.replyMode === "grounded" || turn.podcastEpisode ? GROUNDED_MAX_OUTPUT_TOKENS : REPLY_MAX_OUTPUT_TOKENS }),
     } });
     const delay = turn.safety || turn.kind === "greeting" ? 0 : replyDelayMs;
     if (delay > 0) {
@@ -239,7 +287,9 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         const expectedFooter = citationFooter(active.citations || []);
         const text = expectedFooter && event[field]?.endsWith(expectedFooter) ? event[field].slice(0, -expectedFooter.length) : event[field];
         // Word-for-word, or a paraphrase that still names the offered article(s); anything else leaves state untouched.
-        active.sourceReplyAccepted = !active.scriptedText || matchesBoundedReply(text, active.scriptedText)
+        const spoken = active.knowledgeRoute === "proactive_podcast" && typeof text === "string"
+          ? text.replace(/0?9\s*分\s*35\s*秒/g, "九分三十五秒") : text;
+        active.sourceReplyAccepted = !active.scriptedText || matchesBoundedReply(spoken, active.scriptedText)
           || namesReferences(text, active.references);
         if (active.scriptedText) trace("bounded_reply_checked", { turn_id: active.id,
           knowledge_route: active.knowledgeRoute, matches_script: active.sourceReplyAccepted });
@@ -288,6 +338,14 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       }
       if (["response.done", "response.completed"].includes(type)) {
         if (active && (event.response?.id === active.responseId || event.response?.metadata?.turn_id === active.id)) {
+          if (!active.cancelled && event.response?.status === "completed" && active.sourceReplyAccepted && active.nextPodcastSource) {
+            const { episode, route } = active.nextPodcastSource;
+            if (episode?.kind !== "book") podcastSource = active.nextPodcastSource;
+            if (episode) {
+              if (route.startsWith("proactive_")) sharedResources.add(episode.id);
+              onPodcastSource(episode);
+            }
+          }
           if (!active.cancelled && event.response?.status === "completed" && active.nextKnowledgeState
             && (!active.scriptedText || active.sourceReplyAccepted)) knowledgeState = active.nextKnowledgeState;
           const usage = event.response?.usage || {};
@@ -314,6 +372,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       disposed = true; pending = null;
       if (active?.delayTimer) cancelScheduled(active.delayTimer);
       active = null; safetyConcern = null; knowledgeState = { topic: null, articleIds: [] }; memory = null;
+      podcastSource = null; dialogueState = {}; recentUserTurns = []; sharedResources.clear();
       audioItems.clear(); blocked.clear(); handled.clear(); deleted.clear(); cancelledResponses.clear();
       sentEventTypes.clear();
     },
