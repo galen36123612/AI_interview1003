@@ -414,11 +414,13 @@ test("D offers one verified resource when relevant, and pauses after a refusal",
 
 test("D shares the reviewed book for a recurring start barrier, never for missing materials", () => {
   for (const [first, expectedId] of [
-    ["我做報告的資料都齊了，但怕做不好。", "P07"],
+    ["資料和圖表都齊了，但怕做不好，幫我看看卡在哪。", "P07"],
     ["我做報告，但一直沒收到資料。", undefined],
     ["我做報告的資料幾乎都有，但少了一張圖。", undefined],
   ]) {
     const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const intro = textItem("intro", "我一直沒做報告，先讓我說完。");
+    h.ctrl.submitText(intro); h.ctrl.handle(ack(intro)); h.ctrl.handle(created("intro", "intro")); h.ctrl.handle(done("intro"));
     const facts = textItem("facts", first);
     h.ctrl.submitText(facts); h.ctrl.handle(ack(facts)); h.ctrl.handle(created("facts", "facts")); h.ctrl.handle(done("facts"));
     const explore = textItem("explore", "我想弄懂自己為什麼總是不敢開始。");
@@ -427,7 +429,7 @@ test("D shares the reviewed book for a recurring start barrier, never for missin
     assert.equal(reply.metadata.book_source_id, expectedId);
     if (expectedId) {
       assert.match(reply.instructions, /李東龜的《卡住你的不是懶惰，是情緒》/);
-      assert.deepEqual(reply.input.map((m) => m.content[0].text), [first, "我想弄懂自己為什麼總是不敢開始。"]);
+      assert.deepEqual(reply.input.map((m) => m.content[0].text), ["我一直沒做報告，先讓我說完。", first, "我想弄懂自己為什麼總是不敢開始。"]);
     }
   }
 });

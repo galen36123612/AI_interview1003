@@ -69,7 +69,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   let knowledgeState = { topic: null, articleIds: [] };
   let podcastSource = null;
   let dialogueState = {};
-  let lastUserTurn = "";
+  let recentUserTurns = [];
   let resourcePaused = false;
   const sharedResources = new Set();
   // Rejected feeling labels and the question streak; kept for the whole connection, also across safety turns.
@@ -88,7 +88,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
       knowledgeState = { topic: null, articleIds: [] };
-      podcastSource = null; dialogueState = {}; lastUserTurn = "";
+      podcastSource = null; dialogueState = {}; recentUserTurns = [];
       return { safety: result.mode, instructions: result.instructions };
     }
     const knowledge = routeKnowledge(text, knowledgeState, {
@@ -108,15 +108,15 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       resourcePaused = updateResourcePreference(said, resourcePaused);
       if (!resourcePaused && knowledge.replyMode === "conversation") {
         podcast = caregiverPodcastTurn(said, knowledge.guideId, podcastSource)
-          || proactiveResourceTurn(said, lastUserTurn, knowledge, dialogueState.listening, resourcePaused, sharedResources);
+          || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources);
       }
       if (podcast?.route.startsWith("proactive_")) {
-        proactiveInputs = [lastUserTurn, said].filter(Boolean).map((text) => ({
+        proactiveInputs = [...recentUserTurns, said].map((text) => ({
           type: "message", role: "user", content: [{ type: "input_text", text }],
         }));
       }
       podcastSource = null;
-      lastUserTurn = said.slice(0, 350);
+      recentUserTurns = [...recentUserTurns.slice(-1), said.slice(0, 350)];
     }
     if (podcast) return {
       knowledgeRoute: podcast.route, replyMode: "bounded_script",
@@ -372,7 +372,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       disposed = true; pending = null;
       if (active?.delayTimer) cancelScheduled(active.delayTimer);
       active = null; safetyConcern = null; knowledgeState = { topic: null, articleIds: [] }; memory = null;
-      podcastSource = null; dialogueState = {}; lastUserTurn = ""; sharedResources.clear();
+      podcastSource = null; dialogueState = {}; recentUserTurns = []; sharedResources.clear();
       audioItems.clear(); blocked.clear(); handled.clear(); deleted.clear(); cancelledResponses.clear();
       sentEventTypes.clear();
     },

@@ -63,13 +63,14 @@ const DIRECT_TASK = /只.{0,5}(?:一句|整理|分析)|(?:給|幫|替)我.{0,8}(
 const ORDINARY_ROUTES = new Set(["core_only", "wording", "organize"]);
 
 /** Only route proactive sharing for an evidenced need and an ordinary turn. */
-export function proactiveResourceTurn(text, previous, knowledge, listening, paused, shared) {
+export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared) {
   if (paused || listening || DIRECT_TASK.test(text) || !ORDINARY_ROUTES.has(knowledge.route)) return null;
   if (REQUEST_HELP.test(text) && HESITATES.test(text) && !shared.has("P03")) {
     const episode = CAREGIVER_PODCASTS.P03;
     return { route: "proactive_podcast", episode, reply: `可以先把你需要調整的時間說清楚，再看主管怎麼回。我可以分享周慕姿談怎麼開口提要求的那一集，從${episode.spokenStart}開始。` };
   }
-  if (EXPLORING.test(text) && ACADEMIC.test(previous) && READY_BUT_STUCK.test(previous)
+  const previous = precedingTurns.at(-1) || "";
+  if (EXPLORING.test(text) && precedingTurns.some((turn) => ACADEMIC.test(turn)) && READY_BUT_STUCK.test(previous)
     && !BLOCKED_BY_MATERIAL.test(text) && !BLOCKED_BY_MATERIAL.test(previous) && !shared.has(REPORT_BOOK.id)) {
     return { route: "proactive_book", episode: REPORT_BOOK, reply: `可以先留意，你一想到要開始時，最擔心發生什麼。如果你想多看一個例子，我可以分享李東龜的《${REPORT_BOOK.title}》，周慕姿在訪談裡談過書中大學生拖到截止前才交報告的例子。` };
   }
