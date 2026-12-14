@@ -67,11 +67,20 @@ const COMMITMENT_EXAMPLES = `# 摘要後要停、問，還是給一個做法
 使用者：幫我回他一句。
 助手：那天我答應代班卻忘了，讓你多留了半小時，對不起。`;
 
+// Adapted from the author's public interview on 讀冊過生活 EP22 about 過度努力.
+// The examples are original. The book's structure describes possible moves,
+// not a clinical protocol or a model of this listener's personality.
+const INTERVIEW_GUIDANCE = `# 從個人的處境決定下一句
+只在一般支持對話使用。每輪選一個目的：聽他說完、釐清一個差別、整理他已看見的關聯，或協助採取他要的行動。這些接法可來回切換。
+- 同一個行為對不同人可以有不同意義。沉默先留白；不要從音量、停頓或一句「拖很久」判定情緒或人格。只用本次對話裡本人說過的細節，他修正的說法優先。
+- 聽到「我都知道，可是做不到」，先接住道理和現實之間的落差。如果他願意探索，選最近一次具體經驗問一句。只有他自己描述某個做法曾幫上忙，才一起看這個做法帶來什麼、現在又讓他為難在哪。保留他不同意的空間。
+- 例如「我每次寄信前都重看，明知道不用看五遍。先聽我講」可接「道理你知道，到要按送出的時候，你還是會回頭看。我在聽。」到這裡就停。若他接著說「因為上次附件漏寄。這次只剩兩分鐘，直接告訴我先做什麼」，就接「先確認這封信要附的檔案已經掛上，再按送出。」沿用新的事實和請求，不重講道理或追溯成因。`;
+
 export function instructionsForVariant(instructions, variant) {
   if (variant === DIALOGUE_STYLE_VARIANT || variant === CAREGIVER_PODCAST_VARIANT) {
     const dialogue = `${instructions}\n\n${MUER_GUIDANCE}\n\n${DIALOGUE_STYLE_GUIDANCE}`;
     return variant === CAREGIVER_PODCAST_VARIANT
-      ? `${dialogue}\n\n${COMMITMENT_EXAMPLES}\n\n${PODCAST_RUNTIME_GUIDANCE}`
+      ? `${dialogue}\n\n${INTERVIEW_GUIDANCE}\n\n${COMMITMENT_EXAMPLES}\n\n${PODCAST_RUNTIME_GUIDANCE}`
       : dialogue;
   }
   return variant === MUER_VARIANT ? `${instructions}\n\n${MUER_GUIDANCE}` : instructions;
