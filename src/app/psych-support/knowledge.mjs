@@ -243,6 +243,8 @@ export function routeKnowledge(text, previous = null, { memory: previousMem = nu
   else if (/先這樣|不聊了|結束對話|先到這裡|晚安/.test(said)) guideId = "close";
   else if (/怎麼(?:開口|跟.{0,12}說|說比較好)|幫我.{0,12}(?:說|寫)|台詞|開場|話術/.test(said)) guideId = "wording";
   else if (/不知道怎麼說|講不清楚|說不清楚|沒聽清楚|沒有聽清楚/.test(said)) guideId = "clarify";
+  else if (conversationGuides.organize && /(?:現在|接下來|想|可以|我們).{0,9}一起(?:來)?(?:整理|分析|釐清|梳理)/.test(said)
+    && !/(?:不想|先不|不用|不要|別|不需要).{0,12}一起/.test(said)) guideId = "organize";
   else if (asksToOrganize.test(said)) guideId = "organize";
   else if (/怎麼辦|怎麼做|給我.{0,5}建議|我該.{0,4}做/.test(said)) guideId = "one_step";
   else if (voice && !explicitTopic && looksUnclear(said)) guideId = "unclear_audio";

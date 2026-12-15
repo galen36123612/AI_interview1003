@@ -23,9 +23,7 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   if (PRIORITY.has(guideId)) return { state: {}, guidance: "" };
   const prior = NEW_TOPIC.test(text) ? {} : previous;
   const corrected = CORRECTION.test(text) || guideId === "repair";
-  const organizeTogether = /(?:現在|接下來|想|可以|我們).{0,9}一起(?:來)?(?:整理|分析|釐清|梳理)/.test(text)
-    && !/(?:不想|先不|不用|不要|別|不需要).{0,12}一起/.test(text);
-  const applied = organizeTogether || APPLIED_HELP.test(text) || guideId === "wording" || guideId === "organize";
+  const applied = APPLIED_HELP.test(text) || guideId === "wording" || guideId === "organize";
   const listening = LISTEN.test(text) || (prior.listening && !applied && !QUESTION.test(text));
   const split = SUPPORT_SPLIT.test(text);
   const statement = text.slice(0, 240);
@@ -42,6 +40,8 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   }
   if (listening) {
     guidance.push("目前只聽，這個偏好跨輪有效。用一至兩句承接使用者最新說出的事實和用詞，直接停下來。零問句、零建議、零新情緒判斷。");
+  } else if (guideId === "organize" && /一起(?:來)?(?:整理|分析|釐清|梳理)/.test(text)) {
+    guidance.push("這輪已由傾聽轉為整理。直接說出前兩輪裡『發生什麼』和『當事人怎麼看這件事』的關係。分清自己的評價和擔心他人如何理解，以當事人說過的為準。只說整理好的內容，句點結束。禁止反問、確認或請他決定從哪裡開始。");
   } else if (applied) {
     guidance.push("用歷史對話中使用者親口確認的事實與最新修正，直接完成這輪要求。對方請你整理或分析時，先說清已知的衝突，再給一項能先確認的資訊或動作，不把排序交回對方。描述未知選項時用條件語氣，不先假設成因、人物想法或可調整的時段。若指定一句或兩句，精確遵守，說完就停。");
   }

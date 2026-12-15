@@ -5,7 +5,8 @@ import { createTurnController, createTextMessage, describeRealtimeError } from "
 import { CAREGIVER_PODCAST_VARIANT } from "../src/app/psych-support/muer-variant.mjs";
 import { CAREGIVER_PODCASTS } from "../src/app/psych-support/caregiver-podcasts.mjs";
 import { sessionConfiguration } from "../src/app/psych-support/session.mjs";
-import { dialogueContinuity } from "../src/app/psych-support/dialogue-continuity.mjs";
+import { CONTINUITY_GUIDES, dialogueContinuity } from "../src/app/psych-support/dialogue-continuity.mjs";
+import { routeKnowledge } from "../src/app/psych-support/knowledge.mjs";
 import { applyTranscriptEvent } from "../src/app/psych-support/transcript.mjs";
 
 const textItem = (id, text = "課業讓我有壓力") => ({ id, type: "message", role: "user", content: [{ type: "input_text", text }] });
@@ -310,11 +311,14 @@ test("caregiver podcast is scoped to D and exposes catalog links only after its 
 
 test("listening continues through refusal and ends on a request to organize together", () => {
   const listening = dialogueContinuity("先聽我講", "listen");
-  const declined = dialogueContinuity("現在不想一起整理", null, listening.state);
+  const route = (text) => routeKnowledge(text, null, { conversationGuides: CONTINUITY_GUIDES }).guideId;
+  const declined = dialogueContinuity("現在不想一起整理", route("現在不想一起整理"), listening.state);
   assert.equal(declined.state.listening, true);
-  const accepted = dialogueContinuity("我現在可以跟你一起整理", null, declined.state);
+  const prompt = "我現在可以跟你一起整理";
+  assert.equal(route(prompt), "organize");
+  const accepted = dialogueContinuity(prompt, route(prompt), declined.state);
   assert.equal(accepted.state.listening, false);
-  assert.match(accepted.guidance, /直接完成/);
+  assert.match(accepted.guidance, /禁止反問/);
 });
 
 test("first-person guidance and commitment examples reach only D's session and ordinary turns", () => {
