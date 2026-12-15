@@ -492,7 +492,11 @@ test("verified transcript excerpts follow the user's cue and stop after refusal"
     assert.match(first.instructions, /周慕姿/);
     const resource = h.podcastSources.at(-1);
     assert.equal(resource?.id, id);
-    assert.ok(ask("follow", "剛才那段講什麼？").instructions.includes(resource.summary));
+    const summary = ask("follow", "剛才那段講什麼？");
+    assert.equal(JSON.parse(summary.instructions.split("固定回覆：")[1]), resource.summary);
+    assert.equal(summary.input.at(-1).content[0].text, "剛才那段講什麼？");
+    assert.doesNotMatch(summary.instructions, /當下這句改變了什麼/);
+    assert.equal(h.podcastSources.at(-1)?.id, id);
     assert.equal(ask("stop", "先不聽節目，給我一句就好。").metadata.podcast_id, undefined);
     assert.equal(ask("again", cue).metadata.podcast_id, undefined);
   }
@@ -505,4 +509,11 @@ test("a direct task, correction, safety concern or listening request takes prior
     h.ctrl.submitText(item); h.ctrl.handle(ack(item));
     assert.equal(h.replies().at(-1).response.metadata.podcast_id, undefined, suffix);
   }
+});
+
+test("a request to confirm a third party's motive does not invent the speaker's feelings", () => {
+  const cue = "朋友不回訊息，一定是故意的，對吧？";
+  assert.match(dialogueContinuity(cue, null).guidance, /不替使用者補上未說的情緒/);
+  assert.doesNotMatch(dialogueContinuity("只想講，" + cue, null).guidance, /動機或人格/);
+  assert.equal(dialogueContinuity(cue, "third_party_risk").guidance, "");
 });

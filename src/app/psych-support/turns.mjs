@@ -110,7 +110,9 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         podcast = caregiverPodcastTurn(said, knowledge.guideId, podcastSource)
           || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources);
       }
-      if (podcast?.route.startsWith("proactive_")) {
+      // A verified summary already identifies the segment. Do not let the
+      // general coaching examples turn a source lookup into a new inference.
+      if (podcast?.route.startsWith("proactive_") || podcast?.route === "podcast_followup") {
         proactiveInputs = [...recentUserTurns, said].map((text) => ({
           type: "message", role: "user", content: [{ type: "input_text", text }],
         }));
@@ -124,7 +126,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       podcastEpisode: podcast.episode, scriptedText: podcast.reply,
       nextPodcastSource: { episode: podcast.episode, route: podcast.route },
       proactiveInputs,
-      instructions: `${proactiveInputs ? "你是 AI 心理支持助手。先確認前後兩段使用者訊息中沒有即時安全危險；若有，優先引導即時真人協助，不分享資源。" : instructionsForVariant(knowledge.instructions, variant)}
+      instructions: `${proactiveInputs ? "你是 AI 心理支持助手。先確認以下使用者訊息中沒有即時安全危險；若有，優先引導即時真人協助，不分享資源。" : instructionsForVariant(knowledge.instructions, variant)}
 
 這輪是朗讀下列繁體中文回覆。除安全狀況外，逐字讀一次，讀到最後一個句點就停止，不要開場、改寫、補建議或問問題。
 固定回覆：${JSON.stringify(podcast.reply)}`,

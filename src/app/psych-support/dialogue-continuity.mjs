@@ -46,6 +46,9 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   }
   if (listening) {
     guidance.push("目前只聽，這個偏好跨輪有效。用一至兩句承接使用者最新說出的事實和用詞，直接停下來。零問句、零建議、零新情緒判斷。");
+  } else if (!applied && !corrected && /自私|故意的|根本不在乎|不愛我|看不起我/.test(text)
+    && /是不是|對不對|一定|對吧|難道/.test(text)) {
+    guidance.push("只承接具體事件，說明目前無法憑此判斷別人的動機或人格。不附和、不替別人辯護，也不替使用者補上未說的情緒。說完就停。");
   } else if (wantsList) {
     guidance.push("對方問清單內容。直接依談過的事情口述兩三項具體項目。即使上一句沒提清單，這輪也照問句回答，不假定他拒絕或已經答應。不得新增醫療指示。");
   } else if (wantsHelp && guideId !== "wording" && !corrected) {
