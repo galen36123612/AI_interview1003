@@ -11,6 +11,10 @@ const IMPACT = /(?:多等|等了|白等|撲空|另外找到|找到別人|找了�
 const NEW_TOPIC = /^(?:好[，,。\s]*)?(?:先|我們)?(?:換(?:個|一個)?話題|改聊|換聊)/;
 const BLOCKED_BY_MATERIAL = /少了.{0,12}(?:圖|資料|檔案)|(?:還沒|沒有)收到.{0,10}(?:圖|資料|檔案)/;
 const WANTS_TO_START = /先做|先開始|先動/;
+const REQUEST_FOR_HELP = /(?:有什麼|有沒有|給我).{0,4}(?:建議|意見|辦法|做法)|怎麼(?:安慰|陪伴|回應|開口)/;
+const REQUEST_FOR_LIST = /(?:列|寫|準備|整理)(?:些|個)?什麼(?:清單|項目|內容)|清單(?:要|可以)?(?:寫|列|放)什麼/;
+const UNRESOLVED = /不放心|放不下心|心裡沒底|不踏實|怕出錯|不敢交給|過不了這一關/;
+const TURNING_POINT = /(?:但|可是|不過|還是|依然).{0,22}(?:很煩|不知道怎麼幫|難受|放不下|擔心|在意|很怕)/;
 
 export const CONTINUITY_GUIDES = {
   organize: "直接整理使用者已確認的衝突。若兩件事的內容還不知道，就稱為兩個行程或兩件事，保留未知，不舉例補空白。先用一句指出卡點，再用一句給一個具體的核對動作或下一步，依據他說過的限制。以陳述句結束，不加確認問句或第二個做法；明確指定一句時只用一句。",
@@ -23,7 +27,9 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   if (PRIORITY.has(guideId)) return { state: {}, guidance: "" };
   const prior = NEW_TOPIC.test(text) ? {} : previous;
   const corrected = CORRECTION.test(text) || guideId === "repair";
-  const applied = APPLIED_HELP.test(text) || guideId === "wording" || guideId === "organize";
+  const wantsList = REQUEST_FOR_LIST.test(text) && !/(?:不想|不用|不要|別|不必).{0,6}(?:列|清單)/.test(text);
+  const wantsHelp = REQUEST_FOR_HELP.test(text) && !/(?:不想|不用|不要|別|不必).{0,6}(?:建議|意見|辦法)/.test(text);
+  const applied = wantsList || wantsHelp || APPLIED_HELP.test(text) || guideId === "wording" || guideId === "organize";
   const listening = LISTEN.test(text) || (prior.listening && !applied && !QUESTION.test(text));
   const split = SUPPORT_SPLIT.test(text);
   const statement = text.slice(0, 240);
@@ -40,6 +46,14 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   }
   if (listening) {
     guidance.push("目前只聽，這個偏好跨輪有效。用一至兩句承接使用者最新說出的事實和用詞，直接停下來。零問句、零建議、零新情緒判斷。");
+  } else if (wantsList) {
+    guidance.push("對方問清單內容。直接依談過的事情口述兩三項具體項目。即使上一句沒提清單，這輪也照問句回答，不假定他拒絕或已經答應。不得新增醫療指示。");
+  } else if (wantsHelp && guideId !== "wording" && !corrected) {
+    guidance.push("現在他明確要一個建議。直接說一個具體動作，用上已知限制和現有分工。若問怎麼安慰，就示範一句他能直接對當事人說的話。說完即停，零反問，省掉開場。");
+  } else if (!guideId && !corrected && !applied && UNRESOLVED.test(text)) {
+    guidance.push("這輪的轉折是他說了具體可行的做法，心裡卻還有顧慮。若顧慮的細節未知、當下允許追問，沿用他的詞，只問一個具體情境，例如『你剛說心裡沒底，我想知道，你會特別惦記哪個環節？』別要求他選方案。已說清細節或連問兩輪就停在摘要。");
+  } else if (!guideId && !corrected && !applied && TURNING_POINT.test(text)) {
+    guidance.push("這輪先聽『可是』之後新增的難處。把前面已處理的事和現在仍難處理的事用一句話分清。不要退回先前方案。只說已知事實，『已經做了』不等於『只能這樣』，不可推斷醫療效果或他人意圖。");
   } else if (guideId === "organize" && /一起(?:來)?(?:整理|分析|釐清|梳理)/.test(text)) {
     guidance.push("這輪已由傾聽轉為整理。直接說出前兩輪裡『發生什麼』和『當事人怎麼看這件事』的關係。分清自己的評價和擔心他人如何理解，以當事人說過的為準。只說整理好的內容，句點結束。禁止反問、確認或請他決定從哪裡開始。");
   } else if (applied) {
