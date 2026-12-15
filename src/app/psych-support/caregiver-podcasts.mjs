@@ -6,7 +6,6 @@ export const CAREGIVER_PODCASTS = {
     podcastUrl: "https://podcasts.apple.com/tw/podcast/id1758761679?i=1000751635617",
     segmentUrl: "https://www.youtube.com/watch?v=TAS2KfYAKJI&t=692s",
     range: "11:32–12:10",
-    spokenStart: "十一分三十二秒",
     summary: "這段談習慣替家人張羅時，自己的需求也容易被忽略。",
   },
   P03: {
@@ -15,7 +14,6 @@ export const CAREGIVER_PODCASTS = {
     podcastUrl: "https://podcasts.apple.com/tw/podcast/id1758761679?i=1000778994539",
     segmentUrl: "https://www.youtube.com/watch?v=QO8x7TtwzBY&t=575s",
     range: "09:35–10:02",
-    spokenStart: "九分三十五秒",
     summary: "這段以向主管開口為例，談怎麼提出自己的需求，並保留對方回應的空間。",
   },
   P05: {
@@ -24,7 +22,6 @@ export const CAREGIVER_PODCASTS = {
     podcastUrl: "https://podcasts.apple.com/tw/podcast/id1758761679?i=1000769897629",
     segmentUrl: "https://www.youtube.com/watch?v=JScYElSmiQc&t=594s",
     range: "09:54–10:14",
-    spokenStart: "九分五十四秒",
     summary: "這段談到沒幫忙就感到虧欠時，怎樣分辨實際影響和習慣性的內疚。",
   },
 };
@@ -36,7 +33,6 @@ const TALK_SEGMENTS = {
     "podcastUrl": "https://www.youtube.com/watch?v=TAS2KfYAKJI",
     "segmentUrl": "https://www.youtube.com/watch?v=TAS2KfYAKJI&t=430s",
     "range": "07:10–07:47",
-    "spokenStart": "七分十秒",
     "summary": "看見工作沒人接，便習慣自己補位。"
   },
   "V03": {
@@ -45,7 +41,6 @@ const TALK_SEGMENTS = {
     "podcastUrl": "https://www.youtube.com/watch?v=q5k-X9HtlKs",
     "segmentUrl": "https://www.youtube.com/watch?v=q5k-X9HtlKs&t=785s",
     "range": "13:05–13:43",
-    "spokenStart": "十三分五秒",
     "summary": "拆開質問的字面意思與心裡希望對方幫的忙。"
   },
   "V01": {
@@ -54,7 +49,6 @@ const TALK_SEGMENTS = {
     "podcastUrl": "https://www.youtube.com/watch?v=dqerF76B808",
     "segmentUrl": "https://www.youtube.com/watch?v=dqerF76B808&t=906s",
     "range": "15:06–15:45",
-    "spokenStart": "十五分六秒",
     "summary": "當下沒有折衷案，也能先回應，再留時間考慮。"
   },
   "P04": {
@@ -63,7 +57,6 @@ const TALK_SEGMENTS = {
     "podcastUrl": "https://www.youtube.com/watch?v=j0joxsq05_A",
     "segmentUrl": "https://www.youtube.com/watch?v=j0joxsq05_A&t=430s",
     "range": "07:10–07:48",
-    "spokenStart": "七分十秒",
     "summary": "在談伴侶互動時，示範先問對剛才那段話的反應，降低直接說出需求的難度。"
   }
 };
@@ -101,35 +94,45 @@ const BLOCKED_BY_MATERIAL = /少了.{0,12}(?:圖|資料|檔案)|(?:還沒|沒有
 const DIRECT_TASK = /只.{0,5}(?:一句|整理|分析)|(?:給|幫|替)我.{0,8}(?:一句|台詞|寫)|幫我.{0,8}整理|先聽我說|先讓我說完/;
 const ORDINARY_ROUTES = new Set(["core_only", "wording", "organize"]);
 
+// First-person possessives are confined to a disclosed role-play opening.
+export const DEMO_OPENING = "嗨，我是 AI 心理支持助手。這是參考周慕姿公開作品的角色演示，我不是周慕姿本人。今天想聊什麼？";
+
+function offer(episode, lead, topic, rolePlay) {
+  const medium = episode.podcastUrl.includes("podcasts.apple.com") ? "聽" : "看";
+  const show = medium === "聽" ? "Podcast" : "節目";
+  const owner = rolePlay ? "我的" : "周慕姿的";
+  return { route: "proactive_podcast", episode,
+    reply: `${lead}如果你有興趣，我推薦你${medium}${owner}${show}，有一集在談${topic}。` };
+}
+
 /** Only route proactive sharing for an evidenced need and an ordinary turn. */
-export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared) {
+export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared, rolePlay = false) {
   if (paused || listening || DIRECT_TASK.test(text) || !ORDINARY_ROUTES.has(knowledge.route)) return null;
   // A resource is an optional aside, never a replacement for the requested task.
   if (shared.size || /(?:更正|你誤會|你搞錯|不是這個意思|先不要|只想|別問|只聽|不需要|先不|不想聽|不想看|怎麼說|怎麼做|怎麼辦|清單|給我|幫我|請你|建議|有什麼辦法|先別|不想談|換話題|不用了)/.test(text)) return null;
   const context = [...precedingTurns, text].join("。");
-  let segment, lead;
+  let segment, lead, topic;
   if (/(?:習慣|每次|老是|總是|忍不住).{0,14}(?:我來|自己來|自己接|接回來|接手|補位|攬下)/.test(text)
     && FAMILY.test(context) && CARE.test(context)) {
     segment = TALK_SEGMENTS.P01;
-    lead = "你注意到自己常把事情接回來。我想跟你分享周慕姿談習慣補位的那段";
+    lead = "你注意到自己常把事情接回來。"; topic = "為什麼我們總會主動補位";
   } else if (/(?:想|希望).{0,12}(?:幫忙|分擔|陪診|幫我)/.test(text) && /質問|責備|抱怨|為什麼都不/.test(text)) {
     segment = TALK_SEGMENTS.V03;
-    lead = "你想請人幫忙，開口卻像在質問。我想到周慕姿有一段談怎麼把請求說清楚";
+    lead = "你想請人幫忙，話一出口卻像在質問。"; topic = "怎麼把請求說清楚";
   } else if (/想拒絕|不敢拒絕|不好意思拒絕/.test(text) && /當下|馬上|立刻/.test(text) && /想不出|不知道|來不及/.test(text)) {
     segment = TALK_SEGMENTS.V01;
-    lead = "當下想不到替代方案，也可以晚點再回。我想分享周慕姿談拒絕的那段";
+    lead = "當下想不到替代方案，也可以晚點再回。"; topic = "怎麼開口拒絕";
   } else if (/伴侶|另一半|男友|女友/.test(text) && /問.{0,10}(?:需求|需要什麼|想要什麼)/.test(text) && /沉默|答不出|不說話/.test(text)) {
     segment = TALK_SEGMENTS.P04;
-    lead = "可以先留點空間，讓對方不必立刻說出需求。我想到周慕姿談伴侶溝通的那段";
+    lead = "可以先讓對方不用立刻說出需求。"; topic = "伴侶之間的沉默";
   } else if (FAMILY.test(context) && CARE.test(context) && /沒幫忙|沒去|沒回去/.test(text) && /內疚|虧欠|罪惡感/.test(text) && EXPLORING.test(text)) {
     segment = CAREGIVER_PODCASTS.P05;
-    lead = "你在意這次沒去幫忙，可以看看實際影響。我想分享周慕姿談內疚的那段";
+    lead = "沒幫上忙的內疚，跟實際造成的影響可以分開看。"; topic = "習慣性的內疚";
   }
-  if (segment) return { route: "proactive_podcast", episode: segment,
-    reply: `${lead}，有空可以從${segment.spokenStart}聽。` };
+  if (segment) return offer(segment, lead, topic, rolePlay);
   if (REQUEST_HELP.test(text) && HESITATES.test(text) && !shared.has("P03")) {
     const episode = CAREGIVER_PODCASTS.P03;
-    return { route: "proactive_podcast", episode, reply: `可以先把你需要調整的時間說清楚，再看主管怎麼回。我可以分享周慕姿談怎麼開口提要求的那一集，從${episode.spokenStart}開始。` };
+    return offer(episode, "可以先把要調整的時間說清楚，再看主管怎麼回。", "怎麼開口提要求", rolePlay);
   }
   const previous = precedingTurns.at(-1) || "";
   if (EXPLORING.test(text) && precedingTurns.some((turn) => ACADEMIC.test(turn)) && READY_BUT_STUCK.test(previous)
@@ -145,9 +148,9 @@ export function updateResourcePreference(text, paused) {
 }
 
 export const PODCAST_RUNTIME_GUIDANCE = `# 節目推薦規則
-只有當次回覆帶入專案核對的節目時，才可以提供正式集名、段落時間或節目內容。來源連結由介面顯示，不口述網址。使用者想先被聽時，先承接並留出話輪。節目可供理解與陪伴，不承諾改善或取代照顧安排、安全協助及專業照護。`;
+只有當次回覆帶入專案核對的節目時，才可以提供正式集名或節目內容。時間碼與連結留給畫面，不口述。使用者想先被聽時，先承接並留出話輪。節目可供理解與陪伴，不承諾改善或取代照顧安排、安全協助及專業照護。`;
 
-export function caregiverPodcastTurn(text, guideId, previousSource = null) {
+export function caregiverPodcastTurn(text, guideId, previousSource = null, rolePlay = false) {
   if (PRIORITY_GUIDES.has(guideId)) return null;
   const familyCare = FAMILY.test(text) && CARE.test(text);
   if (LISTEN_ONLY.test(text)) {
@@ -181,6 +184,6 @@ export function caregiverPodcastTurn(text, guideId, previousSource = null) {
   return {
     route: "podcast_recommendation",
     episode,
-    reply: `可以聽周慕姿的〈${episode.title}〉，從${episode.spokenStart}開始。${episode.summary}`,
+    reply: `我推薦你聽${rolePlay ? "我的" : "周慕姿的"} Podcast〈${episode.title}〉。${episode.summary}`,
   };
 }

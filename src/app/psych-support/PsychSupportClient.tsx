@@ -145,6 +145,7 @@ export default function PsychSupportClient() {
         }, SESSION_LIMIT_MS);
         turnsRef.current = createTurnController({
           variant,
+          roleDemo: new URL(experimentUrl).searchParams.get("roleDemo") === "1",
           onPodcastSource: setPodcastSource,
           initialConcern: concernRef.current,
           onConcernChange: (concern: string | null) => {

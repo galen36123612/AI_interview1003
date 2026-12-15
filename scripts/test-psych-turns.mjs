@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createTurnController, createTextMessage, describeRealtimeError } from "../src/app/psych-support/turns.mjs";
 import { CAREGIVER_PODCAST_VARIANT } from "../src/app/psych-support/muer-variant.mjs";
-import { CAREGIVER_PODCASTS } from "../src/app/psych-support/caregiver-podcasts.mjs";
+import { DEMO_OPENING, CAREGIVER_PODCASTS } from "../src/app/psych-support/caregiver-podcasts.mjs";
 import { sessionConfiguration } from "../src/app/psych-support/session.mjs";
 import { CONTINUITY_GUIDES, dialogueContinuity } from "../src/app/psych-support/dialogue-continuity.mjs";
 import { routeKnowledge } from "../src/app/psych-support/knowledge.mjs";
@@ -15,10 +15,10 @@ const audio = (id) => ({ id, type: "message", role: "user", content: [{ type: "i
 const asr = (id, transcript) => ({ type: "conversation.item.input_audio_transcription.completed", item_id: id, transcript });
 const created = (id, turnId) => ({ type: "response.created", response: { id, metadata: { turn_id: turnId } } });
 const done = (id) => ({ type: "response.done", response: { id, status: "completed" } });
-function harness(variant) {
+function harness(variant, roleDemo = false) {
   const sent = [], mic = [], discarded = [], notices = [], podcastSources = [];
   let now = 1000;
-  const ctrl = createTurnController({ variant, send: (e) => sent.push(e), setMicrophoneEnabled: (value) => mic.push(value),
+  const ctrl = createTurnController({ variant, roleDemo, send: (e) => sent.push(e), setMicrophoneEnabled: (value) => mic.push(value),
     onDiscard: (id) => discarded.push(id), onNotice: (notice) => notices.push(notice), onPodcastSource: (episode) => podcastSources.push(episode), now: () => now });
   return { ctrl, sent, mic, discarded, notices, podcastSources, tick: (ms) => { now += ms; },
     replies: () => sent.filter((e) => e.type === "response.create") };
@@ -284,7 +284,7 @@ test("caregiver podcast is scoped to D and exposes catalog links only after its 
   const d = harness(CAREGIVER_PODCAST_VARIANT);
   const recommendation = request(d, "p1", text);
   assert.equal(recommendation.metadata.podcast_id, "P01");
-  assert.match(recommendation.instructions, /十一分三十二秒/);
+  assert.doesNotMatch(recommendation.instructions, /分三十二秒/);
   assert.deepEqual(d.podcastSources, [null]);
   d.ctrl.handle(created("r1", "p1"));
   d.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "r1", transcript: "未核對的節目" });
@@ -483,13 +483,14 @@ test("verified transcript excerpts follow the user's cue and stop after refusal"
       const r = h.replies().at(-1).response;
       const script = r.instructions.split("固定回覆：")[1];
       if (script) h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: key,
-        transcript: JSON.parse(script).replace("十三分五秒", "13分05秒") });
+        transcript: JSON.parse(script) });
       h.ctrl.handle(done(key));
       return r;
     }
     const first = ask("share", cue);
     assert.equal(first.metadata.podcast_id, id, cue);
     assert.match(first.instructions, /周慕姿/);
+    assert.doesNotMatch(first.instructions, /分.{1,4}秒|我的節目|我的 Podcast/);
     const resource = h.podcastSources.at(-1);
     assert.equal(resource?.id, id);
     const summary = ask("follow", "剛才那段講什麼？");
@@ -516,4 +517,24 @@ test("a request to confirm a third party's motive does not invent the speaker's 
   assert.match(dialogueContinuity(cue, null).guidance, /不替使用者補上未說的情緒/);
   assert.doesNotMatch(dialogueContinuity("只想講，" + cue, null).guidance, /動機或人格/);
   assert.equal(dialogueContinuity(cue, "third_party_risk").guidance, "");
+});
+
+test("only a completed AI role disclosure enables possessive recommendations, timestamps stay in links", () => {
+  for (const [opening, status, enabled] of [[DEMO_OPENING, "completed", true], ["你好", "completed", false], [DEMO_OPENING, "cancelled", false]]) {
+    for (const cue of ["照顧爸媽的時候，每次都忍不住說算了我來吧。", "照顧父母，有 Podcast 推薦嗎？"]) {
+      const h = harness(CAREGIVER_PODCAST_VARIANT, true);
+      h.ctrl.greeting("hello"); h.ctrl.handle(created("g", "welcome"));
+      assert.ok(h.replies()[0].response.instructions.includes(DEMO_OPENING));
+      h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "g", transcript: opening });
+      h.ctrl.handle({ type: "response.done", response: { id: "g", status } });
+      const item = textItem("request", cue);
+      h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created("r", "request"));
+      const reply = JSON.parse(h.replies().at(-1).response.instructions.split("固定回覆：")[1]);
+      assert.equal(/我的(?:節目| Podcast)/.test(reply), enabled);
+      assert.doesNotMatch(reply, /秒|時間碼/);
+      h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "r", transcript: reply });
+      h.ctrl.handle(done("r"));
+      assert.match(h.podcastSources.at(-1).segmentUrl, /&t=\d+s/);
+    }
+  }
 });
