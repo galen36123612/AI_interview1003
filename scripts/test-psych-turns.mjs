@@ -467,3 +467,42 @@ test("D shares the reviewed book for a recurring start barrier, never for missin
     }
   }
 });
+
+test("verified transcript excerpts follow the user's cue and stop after refusal", () => {
+  for (const [cue, id] of [
+    ["照顧爸媽時，每次我都忍不住說算了我來吧。", "P01-0710"],
+    ["我想請哥哥幫忙陪診，但一開口就變成質問。", "V03-1305"],
+    ["我想拒絕，但當下想不出其他辦法。", "V01-1506"],
+    ["我問伴侶需要什麼，他就沉默。", "P04-0710"],
+    ["我想弄懂為什麼沒去照顧媽媽就很內疚。", "P05"],
+  ]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    function ask(key, text) {
+      const item = textItem(key, text);
+      h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created(key, key));
+      const r = h.replies().at(-1).response;
+      const script = r.instructions.split("固定回覆：")[1];
+      if (script) h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: key,
+        transcript: JSON.parse(script).replace("十三分五秒", "13分05秒") });
+      h.ctrl.handle(done(key));
+      return r;
+    }
+    const first = ask("share", cue);
+    assert.equal(first.metadata.podcast_id, id, cue);
+    assert.match(first.instructions, /周慕姿/);
+    const resource = h.podcastSources.at(-1);
+    assert.equal(resource?.id, id);
+    assert.ok(ask("follow", "剛才那段講什麼？").instructions.includes(resource.summary));
+    assert.equal(ask("stop", "先不聽節目，給我一句就好。").metadata.podcast_id, undefined);
+    assert.equal(ask("again", cue).metadata.podcast_id, undefined);
+  }
+});
+
+test("a direct task, correction, safety concern or listening request takes priority over an offer", () => {
+  for (const suffix of ["先聽我說。", "幫我寫一句。", "更正一下。", "先不用。", "我現在想自殺。"]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const item = textItem("cue", "我想請哥哥幫忙陪診，但一開口就變成質問。" + suffix);
+    h.ctrl.submitText(item); h.ctrl.handle(ack(item));
+    assert.equal(h.replies().at(-1).response.metadata.podcast_id, undefined, suffix);
+  }
+});

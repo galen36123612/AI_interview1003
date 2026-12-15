@@ -29,6 +29,45 @@ export const CAREGIVER_PODCASTS = {
   },
 };
 
+const TALK_SEGMENTS = {
+  "P01": {
+    "id": "P01-0710",
+    "title": "【十分鐘心理學】別再當家裡的「情緒垃圾桶」，拒絕過度負責的勇氣",
+    "podcastUrl": "https://www.youtube.com/watch?v=TAS2KfYAKJI",
+    "segmentUrl": "https://www.youtube.com/watch?v=TAS2KfYAKJI&t=430s",
+    "range": "07:10–07:47",
+    "spokenStart": "七分十秒",
+    "summary": "看見工作沒人接，便習慣自己補位。"
+  },
+  "V03": {
+    "id": "V03-1305",
+    "title": "【十分鐘心理學】怕被拒絕就沉默？看見討好／疏遠／高功能／對抗的慣性",
+    "podcastUrl": "https://www.youtube.com/watch?v=q5k-X9HtlKs",
+    "segmentUrl": "https://www.youtube.com/watch?v=q5k-X9HtlKs&t=785s",
+    "range": "13:05–13:43",
+    "spokenStart": "十三分五秒",
+    "summary": "拆開質問的字面意思與心裡希望對方幫的忙。"
+  },
+  "V01": {
+    "id": "V01-1506",
+    "title": "【十分鐘心理學】怕拒絕傷感情？心理師教你不內耗的劃界線方法",
+    "podcastUrl": "https://www.youtube.com/watch?v=dqerF76B808",
+    "segmentUrl": "https://www.youtube.com/watch?v=dqerF76B808&t=906s",
+    "range": "15:06–15:45",
+    "spokenStart": "十五分六秒",
+    "summary": "當下沒有折衷案，也能先回應，再留時間考慮。"
+  },
+  "P04": {
+    "id": "P04-0710",
+    "title": "【放心來信】為什麼他總是不溝通？沉默不是不在乎，而是一種防衛",
+    "podcastUrl": "https://www.youtube.com/watch?v=j0joxsq05_A",
+    "segmentUrl": "https://www.youtube.com/watch?v=j0joxsq05_A&t=430s",
+    "range": "07:10–07:48",
+    "spokenStart": "七分十秒",
+    "summary": "在談伴侶互動時，示範先問對剛才那段話的反應，降低直接說出需求的難度。"
+  }
+};
+
 const REPORT_BOOK = {
   kind: "book",
   id: "P07",
@@ -51,8 +90,8 @@ const SEGMENT_POINTER = /(?:剛(?:才|剛)|先前|前面|上次).{0,8}(?:[這那
 const UNSUPPORTED_DETAIL = /後一段|其他段|整集|逐字|原話|原文|全文|(?:第[一二三四五六七八九十\d]+集)|(?:\d+\s*(?:[:：]\d+|分))/;
 const NO_MORE_EPISODES = /(?:沒有|找不到|查不到).{0,14}(?:直接|就|告訴)|(?:先)?(?:不|別|不用|不要)(?:再|另外)?推薦(?:其他)?(?:集|節目)/;
 const NO_MATCH_REPLY = "我手邊沒有核對到符合你這個需求的 Podcast 段落。";
-const DECLINES_RESOURCE = /(?:先|暫時|現在)?(?:不想|不用|不要|不必|別)(?:再|另外)?(?:推薦|分享|看書|聽(?:節目|播客|podcast)?)(?!我說)|(?:先|暫時)不用(?:了|[，,。\s]|$)/i;
-const RESUMES_RESOURCE = /(?:還是|現在|改成|那我|可以).{0,8}(?:想聽|想看|推薦一|分享一)|(?:推薦|給我)(?:一|個|一本|一集)/;
+const DECLINES_RESOURCE = /(?:先|暫時|現在)?(?:不想|不用|不要|不必|別)(?:再|另外)?(?:推薦|分享|看書|聽(?:節目|播客|podcast)?)(?!我說)|(?:先|暫時)?不(?:想|要|用)?(?:再)?(?:聽|看)(?:節目|影片|書|播客)|先不聽|(?:先|暫時)不用(?:了|[，,。\s]|$)/i;
+const RESUMES_RESOURCE = /(?:還是|現在|改成|那我|可以).{0,8}(?:想聽|想看|推薦|分享).{0,6}(?:書|影片|節目|一集|播客|Podcast)|(?:推薦|給我)(?:一本書|一集|一段節目|一支影片)/;
 const REQUEST_HELP = /(?:主管|老闆).{0,30}(?:開口|求助|提要求|不好意思)|(?:開口|求助).{0,20}(?:主管|老闆)/;
 const HESITATES = /不好意思|不敢|猶豫|難開口|怎麼開口/;
 const EXPLORING = /弄懂|想知道.{0,6}為什麼|理解.{0,8}(?:自己|原因)|常發生/;
@@ -65,6 +104,29 @@ const ORDINARY_ROUTES = new Set(["core_only", "wording", "organize"]);
 /** Only route proactive sharing for an evidenced need and an ordinary turn. */
 export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared) {
   if (paused || listening || DIRECT_TASK.test(text) || !ORDINARY_ROUTES.has(knowledge.route)) return null;
+  // A resource is an optional aside, never a replacement for the requested task.
+  if (shared.size || /(?:更正|你誤會|你搞錯|不是這個意思|先不要|只想|別問|只聽|不需要|先不|不想聽|不想看|怎麼說|怎麼做|怎麼辦|清單|給我|幫我|請你|建議|有什麼辦法|先別|不想談|換話題|不用了)/.test(text)) return null;
+  const context = [...precedingTurns, text].join("。");
+  let segment, lead;
+  if (/(?:習慣|每次|老是|總是|忍不住).{0,14}(?:我來|自己來|自己接|接回來|接手|補位|攬下)/.test(text)
+    && FAMILY.test(context) && CARE.test(context)) {
+    segment = TALK_SEGMENTS.P01;
+    lead = "你注意到自己常把事情接回來。我想跟你分享周慕姿談習慣補位的那段";
+  } else if (/(?:想|希望).{0,12}(?:幫忙|分擔|陪診|幫我)/.test(text) && /質問|責備|抱怨|為什麼都不/.test(text)) {
+    segment = TALK_SEGMENTS.V03;
+    lead = "你想請人幫忙，開口卻像在質問。我想到周慕姿有一段談怎麼把請求說清楚";
+  } else if (/想拒絕|不敢拒絕|不好意思拒絕/.test(text) && /當下|馬上|立刻/.test(text) && /想不出|不知道|來不及/.test(text)) {
+    segment = TALK_SEGMENTS.V01;
+    lead = "當下想不到替代方案，也可以晚點再回。我想分享周慕姿談拒絕的那段";
+  } else if (/伴侶|另一半|男友|女友/.test(text) && /問.{0,10}(?:需求|需要什麼|想要什麼)/.test(text) && /沉默|答不出|不說話/.test(text)) {
+    segment = TALK_SEGMENTS.P04;
+    lead = "可以先留點空間，讓對方不必立刻說出需求。我想到周慕姿談伴侶溝通的那段";
+  } else if (FAMILY.test(context) && CARE.test(context) && /沒幫忙|沒去|沒回去/.test(text) && /內疚|虧欠|罪惡感/.test(text) && EXPLORING.test(text)) {
+    segment = CAREGIVER_PODCASTS.P05;
+    lead = "你在意這次沒去幫忙，可以看看實際影響。我想分享周慕姿談內疚的那段";
+  }
+  if (segment) return { route: "proactive_podcast", episode: segment,
+    reply: `${lead}，有空可以從${segment.spokenStart}聽。` };
   if (REQUEST_HELP.test(text) && HESITATES.test(text) && !shared.has("P03")) {
     const episode = CAREGIVER_PODCASTS.P03;
     return { route: "proactive_podcast", episode, reply: `可以先把你需要調整的時間說清楚，再看主管怎麼回。我可以分享周慕姿談怎麼開口提要求的那一集，從${episode.spokenStart}開始。` };

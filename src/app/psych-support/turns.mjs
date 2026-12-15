@@ -287,8 +287,11 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         const expectedFooter = citationFooter(active.citations || []);
         const text = expectedFooter && event[field]?.endsWith(expectedFooter) ? event[field].slice(0, -expectedFooter.length) : event[field];
         // Word-for-word, or a paraphrase that still names the offered article(s); anything else leaves state untouched.
-        const spoken = active.knowledgeRoute === "proactive_podcast" && typeof text === "string"
-          ? text.replace(/0?9\s*分\s*35\s*秒/g, "九分三十五秒") : text;
+        const segment = active.knowledgeRoute === "proactive_podcast" && active.nextPodcastSource?.episode;
+        const spoken = segment && typeof text === "string"
+          ? text.replace(/(\d{1,2})\s*分\s*(\d{1,2})\s*秒/g, (match, m, s) =>
+            segment.range.startsWith(m.padStart(2, "0") + ":" + s.padStart(2, "0") + "–")
+              ? segment.spokenStart : match) : text;
         active.sourceReplyAccepted = !active.scriptedText || matchesBoundedReply(spoken, active.scriptedText)
           || namesReferences(text, active.references);
         if (active.scriptedText) trace("bounded_reply_checked", { turn_id: active.id,
