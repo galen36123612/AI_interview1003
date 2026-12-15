@@ -23,7 +23,9 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   if (PRIORITY.has(guideId)) return { state: {}, guidance: "" };
   const prior = NEW_TOPIC.test(text) ? {} : previous;
   const corrected = CORRECTION.test(text) || guideId === "repair";
-  const applied = APPLIED_HELP.test(text) || guideId === "wording" || guideId === "organize";
+  const organizeTogether = /(?:現在|接下來|想|可以|我們).{0,9}一起(?:來)?(?:整理|分析|釐清|梳理)/.test(text)
+    && !/(?:不想|先不|不用|不要|別|不需要).{0,12}一起/.test(text);
+  const applied = organizeTogether || APPLIED_HELP.test(text) || guideId === "wording" || guideId === "organize";
   const listening = LISTEN.test(text) || (prior.listening && !applied && !QUESTION.test(text));
   const split = SUPPORT_SPLIT.test(text);
   const statement = text.slice(0, 240);

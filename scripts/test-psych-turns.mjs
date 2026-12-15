@@ -5,6 +5,7 @@ import { createTurnController, createTextMessage, describeRealtimeError } from "
 import { CAREGIVER_PODCAST_VARIANT } from "../src/app/psych-support/muer-variant.mjs";
 import { CAREGIVER_PODCASTS } from "../src/app/psych-support/caregiver-podcasts.mjs";
 import { sessionConfiguration } from "../src/app/psych-support/session.mjs";
+import { dialogueContinuity } from "../src/app/psych-support/dialogue-continuity.mjs";
 import { applyTranscriptEvent } from "../src/app/psych-support/transcript.mjs";
 
 const textItem = (id, text = "課業讓我有壓力") => ({ id, type: "message", role: "user", content: [{ type: "input_text", text }] });
@@ -307,10 +308,20 @@ test("caregiver podcast is scoped to D and exposes catalog links only after its 
   assert.match(listening.instructions, /時間排不開，讓你覺得很煩。我在聽。/);
 });
 
-test("commitment few-shots are present in D's session and ordinary turns only", () => {
+test("listening continues through refusal and ends on a request to organize together", () => {
+  const listening = dialogueContinuity("先聽我講", "listen");
+  const declined = dialogueContinuity("現在不想一起整理", null, listening.state);
+  assert.equal(declined.state.listening, true);
+  const accepted = dialogueContinuity("我現在可以跟你一起整理", null, declined.state);
+  assert.equal(accepted.state.listening, false);
+  assert.match(accepted.guidance, /直接完成/);
+});
+
+test("first-person guidance and commitment examples reach only D's session and ordinary turns", () => {
+  assert.match(sessionConfiguration(CAREGIVER_PODCAST_VARIANT).instructions, /第一人稱陪談/);
   assert.match(sessionConfiguration(CAREGIVER_PODCAST_VARIANT).instructions, /摘要後要停、問，還是給一個做法/);
   for (const variant of [undefined, "D_muer_reference", "E_dialogue_style"]) {
-    assert.doesNotMatch(sessionConfiguration(variant).instructions, /答應後失約：/);
+    assert.doesNotMatch(sessionConfiguration(variant).instructions, /答應後失約：|第一人稱陪談/);
   }
   for (const [text, expected] of [
     ["我答應幫忙但忘記了，可以問我一個問題。", true],
@@ -321,6 +332,7 @@ test("commitment few-shots are present in D's session and ordinary turns only", 
     const item = textItem("compare", text);
     h.ctrl.submitText(item); h.ctrl.handle(ack(item));
     assert.equal(/答應後失約：/.test(h.replies()[0].response.instructions), expected);
+    assert.equal(/第一人稱陪談/.test(h.replies()[0].response.instructions), expected);
   }
 });
 
