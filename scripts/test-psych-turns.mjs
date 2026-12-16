@@ -538,3 +538,18 @@ test("only a completed AI role disclosure enables possessive recommendations, ti
     }
   }
 });
+
+test("a feasible handoff after accumulated constraints permits one optional source, never across a refusal or reset", () => {
+  for (const change of ["", "先不用推薦節目。", "換個話題。", "我沒請看護。", "先聽我講就好。"]) {
+    const h = harness(CAREGIVER_PODCAST_VARIANT);
+    const turns = ["爸爸住院了。", "我有請看護，復健還是我安排。", "自己的時間不夠。", "有什麼好建議嗎？", "看護還沒上手，不放心。", "交接表列什麼？", change, "接送和復健時間都比較容易確認了。"].filter(Boolean);
+    for (const [i, line] of turns.entries()) {
+      const item = textItem("t"+i,line);
+      h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created("r"+i,item.id));
+      const response = h.replies().at(-1).response;
+      assert.equal(response.metadata.podcast_id, !change && i === turns.length-1 ? "P01" : undefined, line+change);
+      if (i === 3) assert.equal(response.metadata.dialogue_card,"V07-1954");
+      h.ctrl.handle(done("r"+i));
+    }
+  }
+});

@@ -1,3 +1,4 @@
+import { cardTurn } from "./dialogue-cards.mjs";
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
 import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
@@ -71,7 +72,8 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   let safetyConcern = initialConcern;
   let knowledgeState = { topic: null, articleIds: [] };
   let podcastSource = null;
-  let dialogueState = {};
+  let dialogueState = {}, cardState = {};
+  let lastUsedPressure = false;
   let recentUserTurns = [];
   let resourcePaused = false;
   const sharedResources = new Set();
@@ -91,7 +93,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
       knowledgeState = { topic: null, articleIds: [] };
-      podcastSource = null; dialogueState = {}; recentUserTurns = [];
+      podcastSource = null; dialogueState = {}; cardState = {}; lastUsedPressure = false; recentUserTurns = [];
       return { safety: result.mode, instructions: result.instructions };
     }
     const knowledge = routeKnowledge(text, knowledgeState, {
@@ -102,16 +104,22 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     memory = knowledge.memory;
     let dialogueGuidance = "";
     let podcast = null;
-    let proactiveInputs;
+    let proactiveInputs, cardId;
     if (variant === CAREGIVER_PODCAST_VARIANT) {
       const said = toTraditional(text);
       const continuity = dialogueContinuity(said, knowledge.guideId, dialogueState);
       dialogueState = continuity.state;
-      dialogueGuidance = continuity.guidance;
+      const card = cardTurn(said, knowledge.guideId, cardState, dialogueState.listening);
+      cardState = card.state;
+      if (knowledge.replyMode === "conversation") cardId = card.id;
+      dialogueGuidance = continuity.guidance + card.guidance;
+      if (knowledge.guideId === "repair" && /壓力/.test(said) && !dialogueState.listening) {
+        dialogueGuidance += lastUsedPressure ? "\n上一句用了被糾正的詞，簡短收回後停。" : "\n上一句沒用這個詞。不要說自己猜錯、不要辯解，只說你會沿用對方原本的說法。句點停。";
+      }
       resourcePaused = updateResourcePreference(said, resourcePaused);
       if (!resourcePaused && knowledge.replyMode === "conversation") {
         podcast = caregiverPodcastTurn(said, knowledge.guideId, podcastSource, disclosed)
-          || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources, disclosed);
+          || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources, disclosed, cardState, card.ready);
       }
       // A verified summary already identifies the segment. Do not let the
       // general coaching examples turn a source lookup into a new inference.
@@ -134,7 +142,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
 ${disclosed ? "這是已說明身分的 AI 角色演示，台詞中的「我的」只用於節目演示。" : ""}這輪是朗讀下列繁體中文回覆。除安全狀況外，逐字讀一次，讀到最後一個句點就停止，不要開場、改寫、補建議或問問題。
 固定回覆：${JSON.stringify(podcast.reply)}`,
     };
-    return { knowledgeRoute: knowledge.route,
+    return { knowledgeRoute: knowledge.route, cardId,
       instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) + dialogueGuidance : knowledge.instructions,
       guideId: knowledge.guideId, replyMode: knowledge.replyMode, sourceMode: knowledge.sourceMode,
       references: knowledge.references, citations: knowledge.citations, passageIds: knowledge.passageIds, nextKnowledgeState: knowledge.state, scriptedText: knowledge.scriptedText };
@@ -194,6 +202,7 @@ ${disclosed ? "這是已說明身分的 AI 角色演示，台詞中的「我的�
         source_mode: turn.sourceMode, guide_id: turn.guideId || "none",
         article_ids: (turn.references || []).map((a) => a.id).join(",") || "none",
         passage_ids: (turn.passageIds || []).join(",") || "none" } : {}),
+      ...(turn.cardId ? { dialogue_card: turn.cardId } : {}),
       ...(turn.podcastEpisode ? turn.podcastEpisode.kind === "book" ? { book_source_id: turn.podcastEpisode.id }
         : { podcast_id: turn.podcastEpisode.id } : {}),
       ...(turn.safety ? { safety_mode: turn.safety } : {}) };
@@ -299,7 +308,7 @@ ${disclosed ? "這是已說明身分的 AI 角色演示，台詞中的「我的�
         if (active.scriptedText) trace("bounded_reply_checked", { turn_id: active.id,
           knowledge_route: active.knowledgeRoute, matches_script: active.sourceReplyAccepted });
         if (active.sourceReplyAccepted && active.nextKnowledgeState) knowledgeState = active.nextKnowledgeState;
-        if (active.kind !== "greeting" && !active.safety) memory = noteReply(memory, text);
+        if (active.kind !== "greeting" && !active.safety) { memory = noteReply(memory, text); lastUsedPressure = /壓力|压力/.test(text); }
         const footer = active.sourceReplyAccepted ? expectedFooter : "";
         if (typeof event[field] === "string" && !event[field].endsWith(footer)) event[field] += footer;
       }
@@ -380,7 +389,7 @@ ${disclosed ? "這是已說明身分的 AI 角色演示，台詞中的「我的�
       disposed = true; pending = null;
       if (active?.delayTimer) cancelScheduled(active.delayTimer);
       active = null; safetyConcern = null; knowledgeState = { topic: null, articleIds: [] }; memory = null;
-      podcastSource = null; dialogueState = {}; recentUserTurns = []; sharedResources.clear();
+      podcastSource = null; dialogueState = {}; cardState = {}; lastUsedPressure = false; recentUserTurns = []; sharedResources.clear();
       audioItems.clear(); blocked.clear(); handled.clear(); deleted.clear(); cancelledResponses.clear();
       sentEventTypes.clear();
     },

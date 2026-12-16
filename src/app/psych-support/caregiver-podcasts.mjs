@@ -106,14 +106,18 @@ function offer(episode, lead, topic, rolePlay) {
 }
 
 /** Only route proactive sharing for an evidenced need and an ordinary turn. */
-export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared, rolePlay = false) {
+export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared, rolePlay = false, facts = {}, settled = false) {
   if (paused || listening || DIRECT_TASK.test(text) || !ORDINARY_ROUTES.has(knowledge.route)) return null;
   // A resource is an optional aside, never a replacement for the requested task.
   if (shared.size || /(?:更正|你誤會|你搞錯|不是這個意思|先不要|只想|別問|只聽|不需要|先不|不想聽|不想看|怎麼說|怎麼做|怎麼辦|清單|給我|幫我|請你|建議|有什麼辦法|先別|不想談|換話題|不用了)/.test(text)) return null;
   const context = [...precedingTurns, text].join("。");
+  const familyCare = (facts.family || FAMILY.test(context)) && (facts.care || CARE.test(context));
+  if (settled && familyCare && knowledge.route === "core_only") {
+    return offer(CAREGIVER_PODCASTS.P01, "這部分你覺得做得到。我還記得，你說自己的時間不夠。", "照顧別人時，怎麼也留意自己的需要", rolePlay);
+  }
   let segment, lead, topic;
   if (/(?:習慣|每次|老是|總是|忍不住).{0,14}(?:我來|自己來|自己接|接回來|接手|補位|攬下)/.test(text)
-    && FAMILY.test(context) && CARE.test(context)) {
+    && familyCare) {
     segment = TALK_SEGMENTS.P01;
     lead = "你注意到自己常把事情接回來。"; topic = "為什麼我們總會主動補位";
   } else if (/(?:想|希望).{0,12}(?:幫忙|分擔|陪診|幫我)/.test(text) && /質問|責備|抱怨|為什麼都不/.test(text)) {
@@ -125,7 +129,7 @@ export function proactiveResourceTurn(text, precedingTurns, knowledge, listening
   } else if (/伴侶|另一半|男友|女友/.test(text) && /問.{0,10}(?:需求|需要什麼|想要什麼)/.test(text) && /沉默|答不出|不說話/.test(text)) {
     segment = TALK_SEGMENTS.P04;
     lead = "可以先讓對方不用立刻說出需求。"; topic = "伴侶之間的沉默";
-  } else if (FAMILY.test(context) && CARE.test(context) && /沒幫忙|沒去|沒回去/.test(text) && /內疚|虧欠|罪惡感/.test(text) && EXPLORING.test(text)) {
+  } else if (familyCare && /沒幫忙|沒去|沒回去/.test(text) && /內疚|虧欠|罪惡感/.test(text) && EXPLORING.test(text)) {
     segment = CAREGIVER_PODCASTS.P05;
     lead = "沒幫上忙的內疚，跟實際造成的影響可以分開看。"; topic = "習慣性的內疚";
   }

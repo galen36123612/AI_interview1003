@@ -1,5 +1,5 @@
 const LISTEN = /先聽(?:我|就好)|先讓我說完|只想(?:說|聊|講)|只(?:要|想)?(?:你)?聽|不用(?:給)?建議|不要(?:給)?建議|先別.{0,5}(?:教|分析)/;
-const APPLIED_HELP = /(?:幫|給|替)我.{0,12}(?:分析|整理|建議|台詞|寫|擬|看看|釐清|怎麼說|小步驟|動作|想法)|(?:請|想請你).{0,8}(?:分析|整理|擬|用.{0,5}(?:句|點)|給.{0,9}(?:建議|做法))|(?:有|你的)(?:什麼)?(?:建議|意見)|我(?:該|應該)怎麼|這(?:要|該)怎麼辦|我想.{0,5}(?:再談|換個話題)/;
+const APPLIED_HELP = /(?:幫|給|替)我.{0,12}(?:分析|整理|建議|台詞|寫|擬|看看|釐清|怎麼說|小步驟|動作|想法)|(?:請|想請你).{0,8}(?:分析|整理|擬|用.{0,5}(?:句|點)|給.{0,9}(?:建議|做法))|(?:有|你的)(?:什麼)?好?(?:建議|意見)|我(?:該|應該)怎麼|這(?:要|該)怎麼辦|我想.{0,5}(?:再談|換個話題)/;
 const CORRECTION = /更正(?:一下)?|我補充(?:一下)?|我(?:剛才|剛剛)?說的是|我的意思是|我(?:剛才|剛剛)?(?:沒有|沒|不是在)(?:說|講)|你(?:理解|聽|想)錯|不是這個意思|不要再猜/;
 const PRIORITY = new Set(["medical_boundary", "third_party_risk", "soft_check", "out_of_scope", "close", "unclear_audio"]);
 const SUPPORT_SPLIT = /(?:已經|現在)?有.{0,10}(?:人|家人|照護|同事).{0,10}(?:協助|幫忙|照顧|照護).{0,28}(?:但|還是|仍).{0,25}(?:我|自己)/;
@@ -30,7 +30,7 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   const wantsList = REQUEST_FOR_LIST.test(text) && !/(?:不想|不用|不要|別|不必).{0,6}(?:列|清單)/.test(text);
   const wantsHelp = REQUEST_FOR_HELP.test(text) && !/(?:不想|不用|不要|別|不必).{0,6}(?:建議|意見|辦法)/.test(text);
   const applied = wantsList || wantsHelp || APPLIED_HELP.test(text) || guideId === "wording" || guideId === "organize";
-  const listening = LISTEN.test(text) || (prior.listening && !applied && !QUESTION.test(text));
+  const listening = guideId === "listen" || LISTEN.test(text) || (prior.listening && !applied && !QUESTION.test(text));
   const split = SUPPORT_SPLIT.test(text);
   const statement = text.slice(0, 240);
   const commitment = MISSED.test(text) ? "missed" : DECLINED.test(text) ? "declined" : prior.commitment;
