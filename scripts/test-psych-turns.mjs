@@ -15,10 +15,10 @@ const audio = (id) => ({ id, type: "message", role: "user", content: [{ type: "i
 const asr = (id, transcript) => ({ type: "conversation.item.input_audio_transcription.completed", item_id: id, transcript });
 const created = (id, turnId) => ({ type: "response.created", response: { id, metadata: { turn_id: turnId } } });
 const done = (id) => ({ type: "response.done", response: { id, status: "completed" } });
-function harness(variant, roleDemo = false) {
+function harness(variant) {
   const sent = [], mic = [], discarded = [], notices = [], podcastSources = [];
   let now = 1000;
-  const ctrl = createTurnController({ variant, roleDemo, send: (e) => sent.push(e), setMicrophoneEnabled: (value) => mic.push(value),
+  const ctrl = createTurnController({ variant, send: (e) => sent.push(e), setMicrophoneEnabled: (value) => mic.push(value),
     onDiscard: (id) => discarded.push(id), onNotice: (notice) => notices.push(notice), onPodcastSource: (episode) => podcastSources.push(episode), now: () => now });
   return { ctrl, sent, mic, discarded, notices, podcastSources, tick: (ms) => { now += ms; },
     replies: () => sent.filter((e) => e.type === "response.create") };
@@ -519,10 +519,10 @@ test("a request to confirm a third party's motive does not invent the speaker's 
   assert.equal(dialogueContinuity(cue, "third_party_risk").guidance, "");
 });
 
-test("only a completed AI role disclosure enables possessive recommendations, timestamps stay in links", () => {
-  for (const [opening, status, enabled] of [[DEMO_OPENING, "completed", true], ["你好", "completed", false], [DEMO_OPENING, "cancelled", false]]) {
+test("short AI greeting and attributed recommendations even after interruption", () => {
+  for (const [opening, status] of [[DEMO_OPENING, "completed"], ["你好", "completed"], [DEMO_OPENING, "cancelled"]]) {
     for (const cue of ["照顧爸媽的時候，每次都忍不住說算了我來吧。", "照顧父母，有 Podcast 推薦嗎？"]) {
-      const h = harness(CAREGIVER_PODCAST_VARIANT, true);
+      const h = harness(CAREGIVER_PODCAST_VARIANT);
       h.ctrl.greeting("hello"); h.ctrl.handle(created("g", "welcome"));
       assert.ok(h.replies()[0].response.instructions.includes(DEMO_OPENING));
       h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "g", transcript: opening });
@@ -530,7 +530,8 @@ test("only a completed AI role disclosure enables possessive recommendations, ti
       const item = textItem("request", cue);
       h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created("r", "request"));
       const reply = JSON.parse(h.replies().at(-1).response.instructions.split("固定回覆：")[1]);
-      assert.equal(/我的(?:節目| Podcast)/.test(reply), enabled);
+      assert.match(reply, /周慕姿的/);
+      assert.doesNotMatch(reply, /我的(?:節目| Podcast)/);
       assert.doesNotMatch(reply, /秒|時間碼/);
       h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "r", transcript: reply });
       h.ctrl.handle(done("r"));
@@ -549,6 +550,24 @@ test("a feasible handoff after accumulated constraints permits one optional sour
       const response = h.replies().at(-1).response;
       assert.equal(response.metadata.podcast_id, !change && i === turns.length-1 ? "P01" : undefined, line+change);
       if (i === 3) assert.equal(response.metadata.dialogue_card,"V07-1954");
+      h.ctrl.handle(done("r"+i));
+    }
+  }
+});
+
+test("morning break offers once, respects refusal and permits an explicit media request",()=>{
+  for(const decline of [true,false]){
+    const h=harness(CAREGIVER_PODCAST_VARIANT);
+    const lines=["爸媽輪流住院","我都沒有時間休息","想有自己的時間","可能早上吧","半小時好像有點太多了",decline?"節目我先不看":"好","那你先用十分鐘為準","好，那就留十分鐘","有推薦的音樂或是推薦的節目嗎？"];
+    for(const [i,t] of lines.entries()){
+      const item=textItem("t"+i,t);
+      h.ctrl.submitText(item);h.ctrl.handle(ack(item));h.ctrl.handle(created("r"+i,item.id));
+      const r=h.replies().at(-1).response;
+      assert.equal(r.metadata.podcast_id,((i===6&&!decline)||i===8)?"P01":undefined,t);
+      if(r.metadata.podcast_id){
+        const transcript=JSON.parse(r.instructions.split("固定回覆：")[1]);
+        h.ctrl.handle({type:"response.output_audio_transcript.done",response_id:"r"+i,transcript});
+      }
       h.ctrl.handle(done("r"+i));
     }
   }

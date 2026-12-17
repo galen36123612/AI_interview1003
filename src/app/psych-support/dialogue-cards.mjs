@@ -18,7 +18,7 @@ export const moves = [
   ["P01-0710", /又是我來|算了我來|接回來|自己補位/, "回到最近一次交回手上的瞬間，不推論成因。"],
   ["P01-1347", /沒來.{0,12}不在乎|缺席/, "區分沒到場和原本希望他做的那件事。"],
   ["P02-0339", /她到底怎麼想|他是不是故意|根本不在乎/, "保留他人動機未知，回到實際言行。"],
-  ["P02-1052", /怕.{0,12}(不孝|怎麼看|被說)|別人怎麼看/, "區分他人評價和自己希望怎麼分工。"],
+  ["P02-1052", /(?:怕|會不會|擔心).{0,16}(?:不(?:太|夠)?孝|怎麼看|被說)|別人怎麼看/, "分清別人實際說過的話和自己的擔心。未知時只問對方曾怎麼說，不替家人判斷。"],
   ["P03-0403", /怕.{0,10}(不聽|反應|不答應)/, "分開無法決定的反應與想表達的部分。"],
   ["P03-1832", /怎麼說.{0,10}才會|怎麼讓.{0,8}答應/, "給一句可以提出的請求，不保證會同意。"],
   ["P04-0710", /說不上來|不知道怎麼回答/, "若允許探索，可回到剛才一句讓他修正，不逼他說出需求。"],
@@ -64,6 +64,14 @@ export function cardTurn(text, guide, previous = {}, listening = false) {
   const list = /清單|交接表|核對表/.test(text);
   const task = /建議|意見|怎麼做|有什麼辦法|怎麼辦/.test(text);
   const correcting = guide === "repair" || /更正|我沒說|你誤會|我的意思是/.test(text);
+  // A self-chosen break is different from a handoff. Keep only a short-lived cue.
+  if (s.family && s.care && /自己的時間|留.{0,5}給自己|想.{0,5}休息|喘息空間/.test(text)) s.breakTurns = 10;
+  else s.breakTurns = Math.max(0, (s.breakTurns || 0) - 1);
+  if (/不想休息|不用休息|不想留|不需要.{0,4}時間|工作會議|改談/.test(text)) s.breakTurns = 0;
+  const restPlan = s.breakTurns > 0 && s.noTime && !guide && !listening && !correcting && !pain && !task
+    && /(?:先用|先留|就留|那就|就先|先試|為準|定在|決定).{0,10}(?:[一二三四五六七八九十兩百0-9]+分鐘|半小時)|(?:分鐘|半小時).{0,3}(?:為準|就好|可以試試)/.test(text)
+    && !/不|太多|太少|還是|但|可是|[?？]|嗎|看診|吃藥|接送|復健|工作|開會|建議|先別|別再/.test(text);
+  if (restPlan) s.breakTurns = 0;
   const windowOpen = s.window > 0;
   s.window = Math.max(0,(s.window || 0)-1);
   if (handoff && (list || /先試|試著交|先交給|先讓.{0,6}試/.test(text)) && !/不要|不用|不想|先別/.test(text)) s.window = 2;
@@ -82,5 +90,5 @@ export function cardTurn(text, guide, previous = {}, listening = false) {
   else if (task) move = undefined;
   else if (handoff && s.newHelper && /不放心|上手|不熟/.test(text)) move = ["P07-3309",null,"先接住人還不熟。若可以問，只問看到對方獨立完成哪一步會比較放心，不猜他不肯放手。"];
   else if (handoff && /安排|協調/.test(text)) move = ["V07-1954",null,"點出有人做和仍由本人安排的差別，用陳述句停下，不再問怎麼排。"];
-  return { state:s, ready, id:move?.[0], guidance:move ? "\n# 此輪接法（服從安全、明確要求及停問限制）\n"+move[2] : "" };
+  return { state:s, ready, restPlan, id:move?.[0], guidance:move ? "\n# 此輪接法（服從安全、明確要求及停問限制）\n"+move[2] : "" };
 }

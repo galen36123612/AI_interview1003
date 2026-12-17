@@ -62,6 +62,9 @@ export function dialogueContinuity(text, guideId, previous = {}) {
   } else if (applied) {
     guidance.push("用歷史對話中使用者親口確認的事實與最新修正，直接完成這輪要求。對方請你整理或分析時，先說清已知的衝突，再給一項能先確認的資訊或動作，不把排序交回對方。描述未知選項時用條件語氣，不先假設成因、人物想法或可調整的時段。若指定一句或兩句，精確遵守，說完就停。");
   }
+  if (!listening && !corrected && /(?:沒.{0,5}想法|不知道).{0,18}(?:問你|找你)/.test(text)) {
+    guidance.push("對方要你出主意。沿用剛才提出的時段或限制，直接示範一件做得到的小事，不再反問，不假定有半小時空檔。");
+  }
   if (split) guidance.push("這輪使用者明確區分了已有人協助的事與仍由自己負責的事。回覆中要簡短保留兩邊。");
   if ((applied || RECAP.test(text)) && (state.support || state.correction)) {
     const facts = [state.support, state.correction].filter(Boolean);

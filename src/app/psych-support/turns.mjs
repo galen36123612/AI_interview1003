@@ -45,7 +45,6 @@ export const REPLY_DELAY_MS = 1500;
  *   now?: () => number,
  *   onTrace?: ((record: Record<string, unknown>) => void) | null,
  *   variant?: string,
- *   roleDemo?: boolean,
  *   initialConcern?: string | null,
  *   onConcernChange?: (concern: string | null) => void,
  *   replyDelayMs?: number,
@@ -54,11 +53,10 @@ export const REPLY_DELAY_MS = 1500;
  * }} options
  */
 export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, onPodcastSource = () => {}, now = Date.now, onTrace = diagnosticSink(),
-  variant = BASELINE_VARIANT, roleDemo = false, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
+  variant = BASELINE_VARIANT, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
   const trace = createDiagnosticEmitter(onTrace, now);
   let pending = null;
-  const demo = roleDemo && variant === CAREGIVER_PODCAST_VARIANT && !initialConcern;
-  let disclosed = false;
+  const demo = variant === CAREGIVER_PODCAST_VARIANT && !initialConcern;
   let active = null;
   let playing = false;
   let playingId = null;
@@ -118,12 +116,12 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       }
       resourcePaused = updateResourcePreference(said, resourcePaused);
       if (!resourcePaused && knowledge.replyMode === "conversation") {
-        podcast = caregiverPodcastTurn(said, knowledge.guideId, podcastSource, disclosed)
-          || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources, disclosed, cardState, card.ready);
+        podcast = caregiverPodcastTurn(said, knowledge.guideId, podcastSource, cardState)
+          || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources, cardState, card.ready, card.restPlan);
       }
       // A verified summary already identifies the segment. Do not let the
       // general coaching examples turn a source lookup into a new inference.
-      if ((disclosed && podcast?.route === "podcast_recommendation") || podcast?.route.startsWith("proactive_") || podcast?.route === "podcast_followup") {
+      if (podcast?.route === "podcast_recommendation" || podcast?.route.startsWith("proactive_") || podcast?.route === "podcast_followup") {
         proactiveInputs = [...recentUserTurns, said].map((text) => ({
           type: "message", role: "user", content: [{ type: "input_text", text }],
         }));
@@ -139,7 +137,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       proactiveInputs,
       instructions: `${proactiveInputs ? "你是 AI 心理支持助手。先確認以下使用者訊息中沒有即時安全危險；若有，優先引導即時真人協助，不分享資源。" : instructionsForVariant(knowledge.instructions, variant)}
 
-${disclosed ? "這是已說明身分的 AI 角色演示，台詞中的「我的」只用於節目演示。" : ""}這輪是朗讀下列繁體中文回覆。除安全狀況外，逐字讀一次，讀到最後一個句點就停止，不要開場、改寫、補建議或問問題。
+這輪是朗讀下列繁體中文回覆。除安全狀況外，逐字讀一次，讀到最後一個句點就停止，不要開場、改寫、補建議或問問題。
 固定回覆：${JSON.stringify(podcast.reply)}`,
     };
     return { knowledgeRoute: knowledge.route, cardId,
@@ -302,7 +300,6 @@ ${disclosed ? "這是已說明身分的 AI 角色演示，台詞中的「我的�
         const expectedFooter = citationFooter(active.citations || []);
         const text = expectedFooter && event[field]?.endsWith(expectedFooter) ? event[field].slice(0, -expectedFooter.length) : event[field];
         // Word-for-word, or a paraphrase that still names the offered article(s); anything else leaves state untouched.
-        if (demo && active.kind === "greeting") active.disclosureRead = matchesBoundedReply(text, DEMO_OPENING);
         active.sourceReplyAccepted = !active.scriptedText || matchesBoundedReply(text, active.scriptedText)
           || namesReferences(text, active.references);
         if (active.scriptedText) trace("bounded_reply_checked", { turn_id: active.id,
@@ -352,14 +349,11 @@ ${disclosed ? "這是已說明身分的 AI 角色演示，台詞中的「我的�
       }
       if (["response.done", "response.completed"].includes(type)) {
         if (active && (event.response?.id === active.responseId || event.response?.metadata?.turn_id === active.id)) {
-          if (demo && active.kind === "greeting") {
-            disclosed = !active.cancelled && event.response?.status === "completed" && active.disclosureRead === true;
-          }
           if (!active.cancelled && event.response?.status === "completed" && active.sourceReplyAccepted && active.nextPodcastSource) {
-            const { episode, route } = active.nextPodcastSource;
+            const { episode } = active.nextPodcastSource;
             if (episode?.kind !== "book") podcastSource = active.nextPodcastSource;
             if (episode) {
-              if (route.startsWith("proactive_")) sharedResources.add(episode.id);
+              sharedResources.add(episode.id);
               onPodcastSource(episode);
             }
           }

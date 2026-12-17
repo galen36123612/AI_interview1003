@@ -12,12 +12,16 @@ const EXPERIMENTS = new Map([
   ["caregiver-podcasts", CAREGIVER_PODCAST_VARIANT],
 ]);
 
-export function psychVariant(url) {
-  return EXPERIMENTS.get(new URL(url).searchParams.get("variant")) ?? BASELINE_VARIANT;
+function selectedVariant(url, preview) {
+  return new URL(url).searchParams.get("variant") ?? (preview ? "caregiver-podcasts" : null);
 }
 
-export function psychSessionEndpoint(url) {
-  const query = new URL(url).searchParams.get("variant");
+export function psychVariant(url, preview = process.env.NEXT_PUBLIC_CAREGIVER_PREVIEW === "true") {
+  return EXPERIMENTS.get(selectedVariant(url, preview)) ?? BASELINE_VARIANT;
+}
+
+export function psychSessionEndpoint(url, preview = process.env.NEXT_PUBLIC_CAREGIVER_PREVIEW === "true") {
+  const query = selectedVariant(url, preview);
   return EXPERIMENTS.has(query) ? `/api/session?variant=${query}` : "/api/session";
 }
 

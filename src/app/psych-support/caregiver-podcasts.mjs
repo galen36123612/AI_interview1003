@@ -73,7 +73,7 @@ const REPORT_BOOK = {
 
 /** @typedef {(typeof CAREGIVER_PODCASTS)["P01"] | typeof REPORT_BOOK} Resource */
 
-const EPISODE_REQUEST = /(?:podcast|播客|音頻節目|哪[一個]?集|哪[一個]?期|聽一集|(?:推薦|找).{0,22}節目|周慕姿.{0,15}放心說)/i;
+const EPISODE_REQUEST = /(?:podcast|播客|youtube|影片|音頻節目|哪[一個]?集|哪[一個]?期|聽一集|(?:推薦|找).{0,22}節目|周慕姿.{0,15}放心說)/i;
 const WANTS_REFERENCE = /推薦|哪[一個]?[集期段]|聽什麼|有沒有|可以聽|想聽|適合聽|集名|時間碼|(?:想|要)找/;
 const LISTEN_ONLY = /只想(?:講|說|聊)|先聽(?:我|就好)|陪我聽/;
 const FAMILY = /爸媽|父母|爸爸|媽媽|家人|長輩/;
@@ -83,7 +83,7 @@ const SEGMENT_POINTER = /(?:剛(?:才|剛)|先前|前面|上次).{0,8}(?:[這那
 const UNSUPPORTED_DETAIL = /後一段|其他段|整集|逐字|原話|原文|全文|(?:第[一二三四五六七八九十\d]+集)|(?:\d+\s*(?:[:：]\d+|分))/;
 const NO_MORE_EPISODES = /(?:沒有|找不到|查不到).{0,14}(?:直接|就|告訴)|(?:先)?(?:不|別|不用|不要)(?:再|另外)?推薦(?:其他)?(?:集|節目)/;
 const NO_MATCH_REPLY = "我手邊沒有核對到符合你這個需求的 Podcast 段落。";
-const DECLINES_RESOURCE = /(?:先|暫時|現在)?(?:不想|不用|不要|不必|別)(?:再|另外)?(?:推薦|分享|看書|聽(?:節目|播客|podcast)?)(?!我說)|(?:先|暫時)?不(?:想|要|用)?(?:再)?(?:聽|看)(?:節目|影片|書|播客)|先不聽|(?:先|暫時)不用(?:了|[，,。\s]|$)/i;
+const DECLINES_RESOURCE = /(?:先|暫時|現在)?(?:不想|不用|不要|不必|別)(?:再|另外)?(?:推薦|分享|看書|聽(?:節目|播客|podcast)?)(?!我說)|(?:先|暫時)?不(?:想|要|用)?(?:再)?(?:聽|看)(?:節目|影片|書|播客)|(?:節目|影片|書|播客|podcast).{0,5}先不(?:看|聽)|先不聽|(?:先|暫時)不用(?:了|[，,。\s]|$)/i;
 const RESUMES_RESOURCE = /(?:還是|現在|改成|那我|可以).{0,8}(?:想聽|想看|推薦|分享).{0,6}(?:書|影片|節目|一集|播客|Podcast)|(?:推薦|給我)(?:一本書|一集|一段節目|一支影片)/;
 const REQUEST_HELP = /(?:主管|老闆).{0,30}(?:開口|求助|提要求|不好意思)|(?:開口|求助).{0,20}(?:主管|老闆)/;
 const HESITATES = /不好意思|不敢|猶豫|難開口|怎麼開口/;
@@ -94,26 +94,27 @@ const BLOCKED_BY_MATERIAL = /少了.{0,12}(?:圖|資料|檔案)|(?:還沒|沒有
 const DIRECT_TASK = /只.{0,5}(?:一句|整理|分析)|(?:給|幫|替)我.{0,8}(?:一句|台詞|寫)|幫我.{0,8}整理|先聽我說|先讓我說完/;
 const ORDINARY_ROUTES = new Set(["core_only", "wording", "organize"]);
 
-// First-person possessives are confined to a disclosed role-play opening.
-export const DEMO_OPENING = "嗨，我是 AI 心理支持助手。這是參考周慕姿公開作品的角色演示，我不是周慕姿本人。今天想聊什麼？";
+export const DEMO_OPENING = "嗨，我是 AI 心理支持助手。今天想聊什麼？";
 
-function offer(episode, lead, topic, rolePlay) {
+function offer(episode, lead, topic) {
   const medium = episode.podcastUrl.includes("podcasts.apple.com") ? "聽" : "看";
   const show = medium === "聽" ? "Podcast" : "節目";
-  const owner = rolePlay ? "我的" : "周慕姿的";
   return { route: "proactive_podcast", episode,
-    reply: `${lead}如果你有興趣，我推薦你${medium}${owner}${show}，有一集在談${topic}。` };
+    reply: `${lead}如果你有興趣，我推薦你${medium}周慕姿的${show}，有一集在談${topic}。` };
 }
 
 /** Only route proactive sharing for an evidenced need and an ordinary turn. */
-export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared, rolePlay = false, facts = {}, settled = false) {
+export function proactiveResourceTurn(text, precedingTurns, knowledge, listening, paused, shared, facts = {}, settled = false, restPlan = false) {
   if (paused || listening || DIRECT_TASK.test(text) || !ORDINARY_ROUTES.has(knowledge.route)) return null;
   // A resource is an optional aside, never a replacement for the requested task.
   if (shared.size || /(?:更正|你誤會|你搞錯|不是這個意思|先不要|只想|別問|只聽|不需要|先不|不想聽|不想看|怎麼說|怎麼做|怎麼辦|清單|給我|幫我|請你|建議|有什麼辦法|先別|不想談|換話題|不用了)/.test(text)) return null;
   const context = [...precedingTurns, text].join("。");
   const familyCare = (facts.family || FAMILY.test(context)) && (facts.care || CARE.test(context));
+  if (restPlan && familyCare && knowledge.route === "core_only") {
+    return offer(CAREGIVER_PODCASTS.P01, "這段時間就留給你自己。", "照顧家人時，怎麼也留意自己的需要");
+  }
   if (settled && familyCare && knowledge.route === "core_only") {
-    return offer(CAREGIVER_PODCASTS.P01, "這部分你覺得做得到。我還記得，你說自己的時間不夠。", "照顧別人時，怎麼也留意自己的需要", rolePlay);
+    return offer(CAREGIVER_PODCASTS.P01, "這部分你覺得做得到。我還記得，你說自己的時間不夠。", "照顧別人時，怎麼也留意自己的需要");
   }
   let segment, lead, topic;
   if (/(?:習慣|每次|老是|總是|忍不住).{0,14}(?:我來|自己來|自己接|接回來|接手|補位|攬下)/.test(text)
@@ -133,10 +134,10 @@ export function proactiveResourceTurn(text, precedingTurns, knowledge, listening
     segment = CAREGIVER_PODCASTS.P05;
     lead = "沒幫上忙的內疚，跟實際造成的影響可以分開看。"; topic = "習慣性的內疚";
   }
-  if (segment) return offer(segment, lead, topic, rolePlay);
+  if (segment) return offer(segment, lead, topic);
   if (REQUEST_HELP.test(text) && HESITATES.test(text) && !shared.has("P03")) {
     const episode = CAREGIVER_PODCASTS.P03;
-    return offer(episode, "可以先把要調整的時間說清楚，再看主管怎麼回。", "怎麼開口提要求", rolePlay);
+    return offer(episode, "可以先把要調整的時間說清楚，再看主管怎麼回。", "怎麼開口提要求");
   }
   const previous = precedingTurns.at(-1) || "";
   if (EXPLORING.test(text) && precedingTurns.some((turn) => ACADEMIC.test(turn)) && READY_BUT_STUCK.test(previous)
@@ -148,13 +149,13 @@ export function proactiveResourceTurn(text, precedingTurns, knowledge, listening
 
 export function updateResourcePreference(text, paused) {
   if (DECLINES_RESOURCE.test(text)) return true;
-  return paused && !RESUMES_RESOURCE.test(text);
+  return paused && !RESUMES_RESOURCE.test(text) && !(EPISODE_REQUEST.test(text) && WANTS_REFERENCE.test(text) && !/不想|不要|先不|不用|別再/.test(text));
 }
 
 export const PODCAST_RUNTIME_GUIDANCE = `# 節目推薦規則
 只有當次回覆帶入專案核對的節目時，才可以提供正式集名或節目內容。時間碼與連結留給畫面，不口述。使用者想先被聽時，先承接並留出話輪。節目可供理解與陪伴，不承諾改善或取代照顧安排、安全協助及專業照護。`;
 
-export function caregiverPodcastTurn(text, guideId, previousSource = null, rolePlay = false) {
+export function caregiverPodcastTurn(text, guideId, previousSource = null, facts = {}) {
   if (PRIORITY_GUIDES.has(guideId)) return null;
   const familyCare = FAMILY.test(text) && CARE.test(text);
   if (LISTEN_ONLY.test(text)) {
@@ -168,6 +169,10 @@ export function caregiverPodcastTurn(text, guideId, previousSource = null, roleP
   // A request for a different topic/episode is a new lookup. A reference to a
   // specific earlier segment may only use the source verified on this connection.
   const newLookup = EPISODE_REQUEST.test(text) && WANTS_REFERENCE.test(text);
+  // Only inherit a topic for a generic follow-up. Keep unfamiliar topics unmatched.
+  const unmatchedTopic = text.replace(/(?:這[個本份]?建議|這個|建議|還不錯|不錯|我不知道|我想|有沒有|可以|有什麼|什麼|哪一集|哪一段|一[個段集些]|給我|推薦|適合|早上|放鬆|現在|剛剛|剛才|音樂|或者是|或是|還是|以及|節目|影片|播客|podcast|youtube|[有那你我能想請聽看找的了嗎呢啊或跟和也])/gi, "")
+    .replace(/[\s，。、！？,.!?]/g, "");
+  const useContext = facts.family && facts.care && !unmatchedTopic && guideId !== "listen";
   if (SEGMENT_POINTER.test(text) && !/(?:文章|那篇|這篇)/.test(text)
     && (previousSource || EPISODE_REQUEST.test(text))) {
     const detailsAsked = text.replace(/(?:暫時|先|我)?(?:不需要|不用|不要|不必)(?:再|推薦)?第[一二三四五六七八九十\d]+集/g, "");
@@ -180,14 +185,18 @@ export function caregiverPodcastTurn(text, guideId, previousSource = null, roleP
     return { route: "podcast_no_match", reply: NO_MATCH_REPLY };
   }
   if (!newLookup || /(?:不要|不用|不必|別|先不)(?:再|另外)?推薦/.test(text)) return null;
-  if (!familyCare || /憂鬱症|雙相|失智症|用藥|劑量|治療方案/.test(text)) {
+  if ((!familyCare && !useContext) || /憂鬱症|雙相|失智症|用藥|劑量|治療方案/.test(text)) {
     return { route: "podcast_no_match", reply: NO_MATCH_REPLY };
   }
   const episode = /內疚|虧欠|罪惡感/.test(text) ? CAREGIVER_PODCASTS.P05
     : /開口|怎麼跟|請假|提要求|請人幫忙/.test(text) ? CAREGIVER_PODCASTS.P03 : CAREGIVER_PODCASTS.P01;
+  if (/youtube|影片/i.test(text) && !/podcast|播客/i.test(text)) {
+    return { route: "podcast_recommendation", episode,
+      reply: `我推薦你看周慕姿的這段影片。${episode.summary}` };
+  }
   return {
     route: "podcast_recommendation",
     episode,
-    reply: `我推薦你聽${rolePlay ? "我的" : "周慕姿的"} Podcast〈${episode.title}〉。${episode.summary}`,
+    reply: `我推薦你聽周慕姿的 Podcast〈${episode.title}〉。${episode.summary}`,
   };
 }
