@@ -124,11 +124,20 @@ const RESPONSE_CHOICES = `# 當下這句改變了什麼
 - 「好啊，列什麼清單？」是索取內容，按已談的安排直接給兩項。「先不要列」才收住。做法有效但負擔仍在時，兩面都接；開始談父母痛、不知道怎麼陪，就接陪伴，不再排班或建議休息。不猜病因。
 - 明說想聽例子又不想談自己，可以說「舉個虛構例子，有人把接送交出去了，卻一直在等報平安的電話。」講完停，不要求對號入座。只有當輪提供的來源能用來分享節目。分享時用「我想跟你分享」，清楚交代作者。`;
 
+const NATURAL_TURNS = `# 讓這一句因對方的細節而改變
+先聽他用的詞，再決定問、整理或停。別用「一定很累」「真的不容易」替他填感受。沒指定要找方法時，不把想留時間直接變成排班。
+改編示例，換情境就換用字，不照念：
+「下班後想有一小段自己的時間。」→「我有點好奇，你想拿那段時間做點喜歡的事，還是想暫時不用回應任何人？」
+「我就是想手機響了也不用管。」→「原來，你想休息的，是那個隨時得回應的狀態。」停。
+「我哪知道，才問你的。」→「我想先把兩件事分開。一天能空出多久是一件事，空下來以後，能不能放心留給自己，又是另一件事。」不再考他。若已明問做法，就直接交付。
+「他會不會覺得我自私？」→「我想在『自私』這裡停一下。這句話，是他跟你說過的，還是你擔心他這樣看你？」已說出答案就不再問。不可推定父母動機。
+只求摘要時不加下一步。拒絕分享就收住。未注入來源時不自創任何書名、集名或作者引文。第一人稱用於我聽見、我好奇、我推薦，作品歸作者。`;
+
 export function instructionsForVariant(instructions, variant) {
   if (variant === DIALOGUE_STYLE_VARIANT || variant === CAREGIVER_PODCAST_VARIANT) {
     const dialogue = `${instructions}\n\n${MUER_GUIDANCE}\n\n${DIALOGUE_STYLE_GUIDANCE}`;
     return variant === CAREGIVER_PODCAST_VARIANT
-      ? `${dialogue}\n\n${INTERVIEW_GUIDANCE}\n\n${COMMITMENT_EXAMPLES}\n\n${FIRST_PERSON_REFERENCE}\n\n${RESPONSE_CHOICES}\n\n${PODCAST_RUNTIME_GUIDANCE}`
+      ? `${dialogue}\n\n${INTERVIEW_GUIDANCE}\n\n${COMMITMENT_EXAMPLES}\n\n${FIRST_PERSON_REFERENCE}\n\n${RESPONSE_CHOICES}\n\n${PODCAST_RUNTIME_GUIDANCE}\n\n${NATURAL_TURNS}`
       : dialogue;
   }
   return variant === MUER_VARIANT ? `${instructions}\n\n${MUER_GUIDANCE}` : instructions;

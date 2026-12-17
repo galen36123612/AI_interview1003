@@ -311,7 +311,7 @@ export default function PsychSupportClient() {
         <aside aria-label="本輪推薦節目" className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
           <span className="font-medium">{"kind" in podcastSource ? "本輪延伸閱讀" : "本輪推薦節目"}</span>
           <a className="text-sky-800 underline" href={podcastSource.podcastUrl} target="_blank" rel="noreferrer">{podcastSource.title}</a>
-          <a className="text-sky-800 underline" href={podcastSource.segmentUrl} target="_blank" rel="noreferrer">回聽 {podcastSource.range}</a>
+          {podcastSource.segmentUrl && <a className="text-sky-800 underline" href={podcastSource.segmentUrl} target="_blank" rel="noreferrer">回聽 {podcastSource.range}</a>}
         </aside>
       )}
       <div className="relative flex min-h-0 flex-1 gap-2 overflow-hidden px-2">
