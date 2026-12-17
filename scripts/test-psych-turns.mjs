@@ -489,8 +489,8 @@ test("verified transcript excerpts follow the user's cue and stop after refusal"
     }
     const first = ask("share", cue);
     assert.equal(first.metadata.podcast_id, id, cue);
-    assert.match(first.instructions, /周慕姿/);
-    assert.doesNotMatch(first.instructions, /分.{1,4}秒|我的節目|我的 Podcast/);
+    assert.match(first.instructions, /我的(?:節目| Podcast)/);
+    assert.doesNotMatch(first.instructions, /分.{1,4}秒|周慕姿的/);
     const resource = h.podcastSources.at(-1);
     assert.equal(resource?.id, id);
     const summary = ask("follow", "剛才那段講什麼？");
@@ -519,7 +519,7 @@ test("a request to confirm a third party's motive does not invent the speaker's 
   assert.equal(dialogueContinuity(cue, "third_party_risk").guidance, "");
 });
 
-test("short AI greeting and attributed recommendations even after interruption", () => {
+test("short AI greeting and first-person demo recommendations even after interruption", () => {
   for (const [opening, status] of [[DEMO_OPENING, "completed"], ["你好", "completed"], [DEMO_OPENING, "cancelled"]]) {
     for (const cue of ["照顧爸媽的時候，每次都忍不住說算了我來吧。", "照顧父母，有 Podcast 推薦嗎？"]) {
       const h = harness(CAREGIVER_PODCAST_VARIANT);
@@ -530,8 +530,8 @@ test("short AI greeting and attributed recommendations even after interruption",
       const item = textItem("request", cue);
       h.ctrl.submitText(item); h.ctrl.handle(ack(item)); h.ctrl.handle(created("r", "request"));
       const reply = JSON.parse(h.replies().at(-1).response.instructions.split("固定回覆：")[1]);
-      assert.match(reply, /周慕姿的/);
-      assert.doesNotMatch(reply, /我的(?:節目| Podcast)/);
+      assert.doesNotMatch(reply, /周慕姿的/);
+      assert.match(reply, /我的(?:節目| Podcast)/);
       assert.doesNotMatch(reply, /秒|時間碼/);
       h.ctrl.handle({ type: "response.output_audio_transcript.done", response_id: "r", transcript: reply });
       h.ctrl.handle(done("r"));

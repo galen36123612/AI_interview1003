@@ -15,6 +15,10 @@ test("27 public works reachable by title without treating a mention as endorseme
     assert.ok(v.episode.podcastUrl.startsWith("https://"));
     if(r.id[0]==="P")assert.match(v.episode.podcastUrl,/podcasts.apple.com/);
     if(r.mention?.relation!=="明確薦讀")assert.doesNotMatch(v.reply,/推薦過/);
+    if(r.id[0]==="W") assert.match(v.reply,/我推薦你看我的書/);
+    if(r.id[0]==="R") assert.doesNotMatch(v.reply,/我的書/);
+    if(r.id[0]==="P") assert.match(v.reply,/我推薦你聽我的 Podcast/);
+    if(["V06","V07"].includes(r.id)) assert.match(v.reply,/我參與的訪談/);
     if(r.id[0]==="W") assert.equal(entry(r.id).segmentUrl,"");
   }
 });

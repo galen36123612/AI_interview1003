@@ -98,12 +98,14 @@ export function lookup(text, memory, previous, shared, guide) {
   const record=byId.get(id);
   const episode=entry(id,kind==="video");
   if(kind==="book"){
-    const lead=id.startsWith("W")?"我會從周慕姿寫的":record.mention.relation==="明確薦讀"?"周慕姿在節目裡推薦過":record.mention.relation==="延伸閱讀舉例"?"節目裡舉過一個例子，叫做":"訪談裡談過";
-    const end=id.startsWith("W")?"讀起。":"。";
+    const lead=id.startsWith("W")?"我推薦你看我的書":record.mention.relation==="明確薦讀"?"我在節目裡推薦過":record.mention.relation==="延伸閱讀舉例"?"我在節目裡舉過一個例子，叫做":"我在訪談裡談過";
+    const end="。";
     const summary=id==="W01" && topic==="parent" ? "可以留意書裡怎麼談責任和愧疚，不用急著替爸媽貼標籤。" : id==="R03"?"這本書談長大以後，怎麼跟父母、伴侶和孩子互動。":episode.summary.split("。")[0]+"。";
     const bridge=topic==="parent" && !last && /怎麼想|想什麼|想法|心理|揣摩/.test(text)?"爸媽說過什麼，跟你擔心他們怎麼想，可以先分開看。":"";
     return {route:"book_recommendation",episode,reply:bridge+lead+"《"+episode.title+"》"+end+summary};
   }
   const title=episode.title.replace(/^(EP\d+)?【[^】]+】/,"");
-  return {route:"podcast_recommendation",episode,reply:"我想到周慕姿的"+(episode.podcastUrl.includes("apple.com")?" Podcast":"影片")+"〈"+title+"〉。"+episode.summary};
+  const lead = ["V06","V07"].includes(id) ? "我推薦你看我參與的訪談"
+    : episode.podcastUrl.includes("apple.com") ? "我推薦你聽我的 Podcast" : "我推薦你看我的影片";
+  return {route:"podcast_recommendation",episode,reply:lead+"〈"+title.replace(/^心理師周慕姿：|^周慕姿談 /,"")+"〉。"+episode.summary.replace(/^周慕姿在訪談/,"我在訪談")};
 }

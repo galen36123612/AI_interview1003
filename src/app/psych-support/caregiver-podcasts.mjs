@@ -68,7 +68,7 @@ const REPORT_BOOK = {
   podcastUrl: "https://store.linkingbooks.com.tw/product/149432",
   segmentUrl: "https://www.youtube.com/watch?v=4JnwCm02_yc&t=145s",
   range: "02:25–02:51",
-  summary: "周慕姿在訪談中分享李東龜的書，提到大學生拖到截止前才交報告的例子。",
+  summary: "我在訪談中分享李東龜的書，提到大學生拖到截止前才交報告的例子。",
 };
 
 /** @typedef {(typeof CAREGIVER_PODCASTS)["P01"] | typeof REPORT_BOOK} Resource */
@@ -98,9 +98,9 @@ export const DEMO_OPENING = "嗨，我是 AI 心理支持助手。今天想聊�
 
 function offer(episode, lead, topic) {
   const medium = episode.podcastUrl.includes("podcasts.apple.com") ? "聽" : "看";
-  const show = medium === "聽" ? "Podcast" : "節目";
+  const show = medium === "聽" ? " Podcast" : "節目";
   return { route: "proactive_podcast", episode,
-    reply: `${lead}如果你有興趣，我推薦你${medium}周慕姿的${show}，有一集在談${topic}。` };
+    reply: `${lead}如果你有興趣，我推薦你${medium}我的${show}，有一集在談${topic}。` };
 }
 
 /** Only route proactive sharing for an evidenced need and an ordinary turn. */
@@ -142,7 +142,7 @@ export function proactiveResourceTurn(text, precedingTurns, knowledge, listening
   const previous = precedingTurns.at(-1) || "";
   if (EXPLORING.test(text) && precedingTurns.some((turn) => ACADEMIC.test(turn)) && READY_BUT_STUCK.test(previous)
     && !BLOCKED_BY_MATERIAL.test(text) && !BLOCKED_BY_MATERIAL.test(previous) && !shared.has(REPORT_BOOK.id)) {
-    return { route: "proactive_book", episode: REPORT_BOOK, reply: `可以先留意，你一想到要開始時，最擔心發生什麼。如果你想多看一個例子，我可以分享李東龜的《${REPORT_BOOK.title}》，周慕姿在訪談裡談過書中大學生拖到截止前才交報告的例子。` };
+    return { route: "proactive_book", episode: REPORT_BOOK, reply: `可以先留意，你一想到要開始時，最擔心發生什麼。如果你想多看一個例子，我可以分享李東龜的《${REPORT_BOOK.title}》，我在訪談裡談過書中大學生拖到截止前才交報告的例子。` };
   }
   return null;
 }
@@ -192,11 +192,11 @@ export function caregiverPodcastTurn(text, guideId, previousSource = null, facts
     : /開口|怎麼跟|請假|提要求|請人幫忙/.test(text) ? CAREGIVER_PODCASTS.P03 : CAREGIVER_PODCASTS.P01;
   if (/youtube|影片/i.test(text) && !/podcast|播客/i.test(text)) {
     return { route: "podcast_recommendation", episode,
-      reply: `我推薦你看周慕姿的這段影片。${episode.summary}` };
+      reply: `我推薦你看我的這段影片。${episode.summary}` };
   }
   return {
     route: "podcast_recommendation",
     episode,
-    reply: `我推薦你聽周慕姿的 Podcast〈${episode.title}〉。${episode.summary}`,
+    reply: `我推薦你聽我的 Podcast〈${episode.title}〉。${episode.summary}`,
   };
 }
