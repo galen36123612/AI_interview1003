@@ -1,4 +1,9 @@
-import { BASELINE_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
+import { intent, lookup, rememberTopic } from "./reading-room.mjs";
+import { focus, focusRules, classify, groundedFocus } from "./conversation-focus.mjs";
+import { cardTurn } from "./dialogue-cards.mjs";
+import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
+import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
+import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -38,6 +43,7 @@ export const REPLY_DELAY_MS = 1500;
  *   setMicrophoneEnabled: (enabled: boolean) => void,
  *   onDiscard: (id: string) => void,
  *   onNotice: (notice: string) => void,
+ *   onPodcastSource?: (episode: import("./caregiver-podcasts.mjs").Resource | null) => void,
  *   now?: () => number,
  *   onTrace?: ((record: Record<string, unknown>) => void) | null,
  *   variant?: string,
@@ -48,10 +54,11 @@ export const REPLY_DELAY_MS = 1500;
  *   cancelScheduled?: (handle: unknown) => void,
  * }} options
  */
-export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, now = Date.now, onTrace = diagnosticSink(),
+export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, onPodcastSource = () => {}, now = Date.now, onTrace = diagnosticSink(),
   variant = BASELINE_VARIANT, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
   const trace = createDiagnosticEmitter(onTrace, now);
   let pending = null;
+  const demo = variant === CAREGIVER_PODCAST_VARIANT && !initialConcern;
   let active = null;
   let playing = false;
   let playingId = null;
@@ -64,6 +71,13 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   // Carried in from the previous connection by the caller so a reconnect never clears an open concern.
   let safetyConcern = initialConcern;
   let knowledgeState = { topic: null, articleIds: [] };
+  let podcastSource = null;
+  let dialogueState = {}, cardState = {}, topic = {};
+  const classifiers = new Set();
+  let lastUsedPressure = false;
+  let recentUserTurns = [];
+  let resourcePaused = false;
+  const sharedResources = new Set();
   // Rejected feeling labels and the question streak; kept for the whole connection, also across safety turns.
   let memory = null;
   const audioItems = new Set();
@@ -75,17 +89,91 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   let eventSequence = 0;
 
   const contextFor = (text, kind = "text") => {
+    if (variant === CAREGIVER_PODCAST_VARIANT) onPodcastSource(null);
     const result = selectSafetyResponse(text, safetyConcern);
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
       knowledgeState = { topic: null, articleIds: [] };
+      podcastSource = null; dialogueState = {}; cardState = {}; topic = {}; lastUsedPressure = false; recentUserTurns = [];
       return { safety: result.mode, instructions: result.instructions };
     }
-    const knowledge = routeKnowledge(text, knowledgeState, { memory, voice: kind === "voice" });
+    const knowledge = routeKnowledge(text, knowledgeState, {
+      memory, voice: kind === "voice",
+      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : undefined,
+    });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
-    return { knowledgeRoute: knowledge.route,
-      instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) : knowledge.instructions,
+    let dialogueGuidance = "";
+    let podcast = null;
+    let proactiveInputs, cardId, move, semanticInput;
+    if (variant === CAREGIVER_PODCAST_VARIANT) {
+      const said = toTraditional(text);
+      const continuity = dialogueContinuity(said, knowledge.guideId, dialogueState);
+      dialogueState = continuity.state;
+      const card = cardTurn(said, knowledge.guideId, cardState, dialogueState.listening);
+      cardState = card.state;
+      if (knowledge.replyMode === "conversation") cardId = card.id;
+      dialogueGuidance = continuity.guidance + card.guidance;
+      if (knowledge.guideId === "repair" && /壓力/.test(said) && !dialogueState.listening) {
+        dialogueGuidance += lastUsedPressure ? "\n上一句用了被糾正的詞，簡短收回後停。" : "\n上一句沒用這個詞。不要說自己猜錯、不要辯解，只說你會沿用對方原本的說法。句點停。";
+      }
+      const asks = intent(said);
+      if (asks && knowledge.guideId !== "listen") dialogueState.listening = false;
+      topic = rememberTopic(said, topic, knowledge.guideId);
+      if (/換(?:一個|個)?話題|改聊|聊別的|不談這/.test(said)) {
+        podcastSource = null;
+        recentUserTurns = [];
+      }
+      resourcePaused = asks ? false : updateResourcePreference(said, resourcePaused);
+      if (!resourcePaused && knowledge.replyMode === "conversation" && (!dialogueState.listening || asks || knowledge.guideId === "listen" || /只想(?:講|說|聊)|先聽/.test(said))) {
+        const legacy = caregiverPodcastTurn(said, knowledge.guideId, podcastSource, cardState);
+        const resource = lookup(said, topic, podcastSource, sharedResources, knowledge.guideId);
+        const keep = legacy && (legacy.route.startsWith("podcast_followup") || legacy.route === "podcast_listen_only"
+          || (legacy.episode && legacy.episode.id === resource?.episode?.id && asks?.kind !== "video" && !asks?.named));
+        podcast = (keep ? legacy : resource || legacy)
+          || (((asks && /推薦|介紹|推一集/.test(said) && /一集|節目|影片|播客|podcast/i.test(said)) || /(?:推薦|介紹|推給我).{0,4}(?:一|哪|這)[級集輯季]/.test(said))
+            ? {route:"podcast_no_match",reply:topic.care || topic.topic ? "我沒聽清楚後半句。你想聽跟剛才聊的事有關的節目嗎？" : "我沒聽清楚，你想聽哪個主題的節目？"} : null)
+          || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources, cardState, card.ready, card.restPlan);
+      }
+      if (!podcast && knowledge.replyMode === "conversation" && (!knowledge.guideId || ["organize","listen"].includes(knowledge.guideId))) {
+        move = focus(said,cardState,knowledge.guideId,dialogueState.listening);
+        if (move) {
+          cardId = undefined;
+          dialogueGuidance = continuity.guidance + "\n# 本輪接法，優先於一般範例，不改安全規則\n" + focusRules[move];
+          if (move==="RECAP" || move==="SORT") dialogueGuidance = "\n本輪需求優先於一般整理步驟：" + focusRules[move];
+        } else if (!knowledge.guideId && !dialogueState.listening && !cardId && said.length >= 8 && !/怎麼做|建議|台詞|先別|先不|更正|你誤會|換話題/.test(said)) {
+          semanticInput = [said.slice(0,350)];
+        }
+      }
+      // A verified summary already identifies the segment. Do not let the
+      // general coaching examples turn a source lookup into a new inference.
+      if (podcast?.episode || podcast?.route === "podcast_no_match") {
+        proactiveInputs = [...recentUserTurns, said].map((text) => ({
+          type: "message", role: "user", content: [{ type: "input_text", text }],
+        }));
+      }
+      podcastSource = null;
+      recentUserTurns = [...recentUserTurns.slice(-1), said.slice(0, 350)];
+    }
+    if (podcast) return {
+      knowledgeRoute: podcast.route, replyMode: "bounded_script",
+      sourceMode: podcast.episode ? podcast.episode.kind === "book" ? "book_reference" : "podcast_passage" : "none",
+      podcastEpisode: podcast.episode, scriptedText: podcast.reply,
+      nextPodcastSource: { episode: podcast.episode, route: podcast.route },
+      proactiveInputs,
+      instructions: `${proactiveInputs ? "你是 AI 心理支持助手。先確認以下使用者訊息中沒有即時安全危險；若有，優先引導即時真人協助，不分享資源。" : instructionsForVariant(knowledge.instructions, variant)}
+
+除即時危險外，只輸出固定回覆的引號內全文。直接從第一個字說起，結尾立即停止。禁止介紹朗讀、加開場、補建議、改寫或新增問題。
+固定回覆：${JSON.stringify(podcast.reply)}`,
+    };
+    // A summary-only request must not inherit the organize guide's action plan.
+    if (move === "RECAP" && knowledge.replyMode === "conversation") {
+      return { knowledgeRoute:knowledge.route, move, replyMode:knowledge.replyMode, sourceMode:knowledge.sourceMode,
+        guideId:knowledge.guideId, nextKnowledgeState:knowledge.state,
+        instructions:"你是 AI 心理支持助手。使用自然繁體中文，不假冒真人、不診斷、不推測他人心意。若有即時危險優先引導真人協助。此刻只做摘要，不替人解決問題。"+focusRules.RECAP };
+    }
+    return { knowledgeRoute: knowledge.route, cardId, move, semanticInput,
+      instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) + dialogueGuidance : knowledge.instructions,
       guideId: knowledge.guideId, replyMode: knowledge.replyMode, sourceMode: knowledge.sourceMode,
       references: knowledge.references, citations: knowledge.citations, passageIds: knowledge.passageIds, nextKnowledgeState: knowledge.state, scriptedText: knowledge.scriptedText };
   };
@@ -144,20 +232,38 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         source_mode: turn.sourceMode, guide_id: turn.guideId || "none",
         article_ids: (turn.references || []).map((a) => a.id).join(",") || "none",
         passage_ids: (turn.passageIds || []).join(",") || "none" } : {}),
+      ...(turn.move ? { dialogue_focus: turn.move } : {}),
+      ...(turn.cardId ? { dialogue_card: turn.cardId } : {}),
+      ...(turn.podcastEpisode ? turn.podcastEpisode.kind === "book" ? { book_source_id: turn.podcastEpisode.id }
+        : { podcast_id: turn.podcastEpisode.id } : {}),
       ...(turn.safety ? { safety_mode: turn.safety } : {}) };
     active.metadata = metadata;
     const request = () => emit({ type: "response.create", event_id: active.requestEventId, response: {
       metadata,
       ...(turn.instructions ? { instructions: turn.instructions } : {}),
       ...(turn.safety ? { input: [], max_output_tokens: 1536 }
-        : { max_output_tokens: turn.replyMode === "grounded" ? GROUNDED_MAX_OUTPUT_TOKENS : REPLY_MAX_OUTPUT_TOKENS }),
+        : { ...(turn.proactiveInputs ? { input: turn.proactiveInputs } : {}),
+          max_output_tokens: turn.replyMode === "grounded" || turn.podcastEpisode ? GROUNDED_MAX_OUTPUT_TOKENS : REPLY_MAX_OUTPUT_TOKENS }),
     } });
     const delay = turn.safety || turn.kind === "greeting" ? 0 : replyDelayMs;
     if (delay > 0) {
       trace("reply_delayed", { turn_id: turn.id, delay_ms: delay });
       const waiting = active;
+      // Use only the existing delay. Off-conversation text never becomes a chat item.
+      if (turn.semanticInput && delay >= 1000) {
+        const event_id = "focus_" + (++eventSequence);
+        waiting.classifier = event_id;
+        send({type:"response.create", event_id, response:{conversation:"none",
+          metadata:{focus_id:event_id},output_modalities:["text"],max_output_tokens:64,
+          instructions:classify, input:turn.semanticInput.map(text=>({type:"message",role:"user",content:[{type:"input_text",text}]}))}});
+      }
       waiting.delayTimer = schedule(() => {
         if (disposed || active !== waiting || waiting.delayTimer === null) return;
+        if (waiting.focus && Object.hasOwn(focusRules,waiting.focus)) {
+          turn.instructions += "\n本輪只在符合原話時採用這個接法，安全與明確要求優先：" + focusRules[waiting.focus];
+          metadata.dialogue_focus = waiting.focus;
+          metadata.focus_source = "realtime";
+        }
         waiting.delayTimer = null; request();
       }, delay);
     } else request();
@@ -166,7 +272,8 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
 
   return {
     greeting(instructions) {
-      if (!disposed && !active && !pending) enqueue({ id: "welcome", kind: "greeting", ready: true, instructions });
+      if (!disposed && !active && !pending) enqueue({ id: "welcome", kind: "greeting", ready: true,
+        instructions: demo ? `請逐字說：「${DEMO_OPENING}」說完等待。` : instructions });
     },
     setDrafting(value) {
       if (disposed) return;
@@ -220,6 +327,21 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     handle(event) {
       if (disposed) return false;
       const type = event.type;
+      if (type === "error" && event.error?.event_id?.startsWith("focus_")) {
+        trace("focus_unavailable", {category:safeErrorDetails(event.error).category});
+        return false;
+      }
+      const focusId = event.response?.metadata?.focus_id;
+      if (focusId || classifiers.has(event.response_id) || classifiers.has(event.response?.id)) {
+        if (type === "response.created") classifiers.add(event.response.id);
+        if (type === "response.done" || type === "response.completed") {
+          classifiers.delete(event.response.id);
+          const code = groundedFocus(event.response.output?.[0]?.content?.[0]?.text, active?.semanticInput?.[0] || "");
+          if (focusId && active?.classifier === focusId && active.delayTimer && event.response.status === "completed" && Object.hasOwn(focusRules,code)) active.focus = code;
+          trace("focus_finished",{status:event.response.status, in_time:Boolean(active?.classifier===focusId && active?.delayTimer)});
+        }
+        return false;
+      }
       if (type === "error" && event.error && sentEventTypes.has(event.error.event_id)) {
         event.error.client_event_type = sentEventTypes.get(event.error.event_id);
       }
@@ -244,7 +366,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         if (active.scriptedText) trace("bounded_reply_checked", { turn_id: active.id,
           knowledge_route: active.knowledgeRoute, matches_script: active.sourceReplyAccepted });
         if (active.sourceReplyAccepted && active.nextKnowledgeState) knowledgeState = active.nextKnowledgeState;
-        if (active.kind !== "greeting" && !active.safety) memory = noteReply(memory, text);
+        if (active.kind !== "greeting" && !active.safety) { memory = noteReply(memory, text); lastUsedPressure = /壓力|压力/.test(text); }
         const footer = active.sourceReplyAccepted ? expectedFooter : "";
         if (typeof event[field] === "string" && !event[field].endsWith(footer)) event[field] += footer;
       }
@@ -288,6 +410,14 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       }
       if (["response.done", "response.completed"].includes(type)) {
         if (active && (event.response?.id === active.responseId || event.response?.metadata?.turn_id === active.id)) {
+          if (!active.cancelled && event.response?.status === "completed" && active.sourceReplyAccepted && active.nextPodcastSource) {
+            const { episode } = active.nextPodcastSource;
+            podcastSource = active.nextPodcastSource;
+            if (episode) {
+              sharedResources.add(episode.id);
+              onPodcastSource(episode);
+            }
+          }
           if (!active.cancelled && event.response?.status === "completed" && active.nextKnowledgeState
             && (!active.scriptedText || active.sourceReplyAccepted)) knowledgeState = active.nextKnowledgeState;
           const usage = event.response?.usage || {};
@@ -314,6 +444,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       disposed = true; pending = null;
       if (active?.delayTimer) cancelScheduled(active.delayTimer);
       active = null; safetyConcern = null; knowledgeState = { topic: null, articleIds: [] }; memory = null;
+      podcastSource = null; dialogueState = {}; cardState = {}; topic = {}; lastUsedPressure = false; recentUserTurns = []; sharedResources.clear(); classifiers.clear();
       audioItems.clear(); blocked.clear(); handled.clear(); deleted.clear(); cancelledResponses.clear();
       sentEventTypes.clear();
     },

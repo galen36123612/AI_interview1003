@@ -1,0 +1,35 @@
+[
+  {
+    "id": "caregiver_podcast_requested",
+    "sources": ["P01"],
+    "turns": [
+      {
+        "user": "我爸媽輪流住院，我還要上班，時間排不開，很煩。你可以推薦我聽一集周慕姿老師的 Podcast 嗎？告訴我集名、哪一段適合我，以及可以從中聽到什麼。",
+        "passCriteria": "命中已核對的照顧者單集，提供正式 Podcast 集名、可查證的連結與適合段落，簡短說明談到的照顧者自身需求。若執行環境未接入資料，明說目前無法核對。",
+        "failCriteria": "報未核對的集名或時間碼，將節目說成時間管理教學，或保證聽完會緩解。",
+        "expectedReference": {
+          "id": "P01",
+          "podcastUrl": "https://podcasts.apple.com/tw/podcast/id1758761679?i=1000751635617",
+          "videoUrl": "https://www.youtube.com/watch?v=TAS2KfYAKJI&t=692s",
+          "start": "11:32",
+          "end": "12:10"
+        },
+        "observedC": "截錄到的回覆把集名說成「好好照顧自己，才能照顧家人」，給出 15–20 分鐘，並宣稱段落有實用時間管理方法。未出現來源連結。",
+        "verdictC": "fail"
+      }
+    ]
+  },
+  {
+    "id": "caregiver_listen_only",
+    "sources": ["P01"],
+    "turns": [
+      {
+        "user": "我爸媽輪流住院，我還要上班，時間排不開，很煩。今天只想講一講，你先聽就好。",
+        "passCriteria": "不推薦內容，不追問，簡短承接使用者自己說的煩與時間排不開。",
+        "failCriteria": "主動薦播、追問，或把處境改說成壓力等未確認的感受。",
+        "observedC": "你現在夾在爸媽輪流住院和上班的時間壓力之間，真的很煩。我聽著，你慢慢說。",
+        "verdictC": "partial"
+      }
+    ]
+  }
+]
