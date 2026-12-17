@@ -53,7 +53,7 @@ const media = /節目|哪一?集|一集|訪談|哪一?段/;
 const decline = /先不|不用|不要|別再|不想|不需要|只想說|只想聊|先聽我|不必|謝絕/;
 const follow = /(?:這|那|上|剛才那|剛剛那)一?(?:本|支|集|段|部).{0,10}(?:內容|重點|講|談|說|介紹|作者|誰寫)|誰寫的/;
 const clear = new Set(["medical_boundary","third_party_risk","soft_check","out_of_scope","close"]);
-const generic = t => !t.replace(/(?:周慕姿|老師|心理師|如果|改用|用聽的|用看的|用讀的|能不能|想用|的話|改成|用|你剛說的|剛才|剛剛|這方面|這類|這件事|同一個主題|同樣主題|談這|講這|剛說|主題|方面|親自|自己寫|自己出|寫過|有關|周老師|比較|比較好|不用打字|類似|剛才那個|另一|其他|別的|換成|再給|剛提到|這個|這種|相關|建議|不錯|我不知道|知道|有沒有|可以|什麼樣|什麼|適合|參考|推薦|介紹|分享|延伸|著作|作品|書籍|書單|書名|讀物|影音|音樂|影片|視頻|節目|播客|pod\s*casts?|you\s*tube|訪談|起點|換成|換個|想要|自己|作者|寫的|談過|提過|分享過|[你我他她也那還再想讀找能聽看點來一支個段集本書先有來說哪一作者本人請哪幫給跟或是和嗎呢啊了的從好下吧麼挑些改換部類種])/gi,"").replace(/[\p{P}\s]/gu,"");
+const generic = t => !t.replace(/(?:周慕姿|老師|心理師|如果|改用|用聽的|用看的|用讀的|能不能|想用|方便|的話|改成|用|你剛說的|剛才|剛剛|這方面|這類|這件事|同一個主題|同樣主題|談這|講這|剛說|主題|方面|親自|自己寫|自己出|寫過|有關|周老師|比較|比較好|不用打字|類似|剛才那個|另一|其他|別的|換成|再給|剛提到|這個|這種|相關|建議|不錯|我不知道|知道|有沒有|可以|什麼樣|什麼|適合|參考|推薦|介紹|分享|延伸|著作|作品|書籍|書單|書名|讀物|影音|音樂|影片|視頻|節目|播客|pod\s*casts?|you\s*tube|訪談|起點|換成|換個|想要|自己|作者|寫的|談過|提過|分享過|[你我他她也那還再想讀找能聽看點來一支個段集本書先有來說哪一作者本人請哪幫給跟或是和嗎呢啊了的從好下吧麼挑些改換部類種])/gi,"").replace(/[\p{P}\s]/gu,"");
 export function intent(text) {
   const named = sources.filter(r=>text.includes(r.title)).sort((a,b)=>b.title.length-a.title.length)[0];
   const kind=book.test(text) ? "book" : audio.test(text) ? "audio" : video.test(text) ? "video" : media.test(text) ? "media" : null;
@@ -81,8 +81,8 @@ export function lookup(text, memory, previous, shared, guide) {
   const {kind,named}=what;
   const explicit = rememberTopic(text).topic;
   const topic = explicit || (generic(text) ? memory.topic : null);
-  const own=/親自寫|自己寫|她寫|她的著作|周慕姿.{0,4}(寫|著作|的書)|原著/.test(text);
-  const endorsed=/她有推薦|周慕姿(?:老師)?(?:曾經|有|在節目裡)?(?:推[薦介]|薦讀)|她推薦|老師推薦|老師推的/.test(text);
+  const own=/親自寫|自己寫|[他她]寫|她的著作|周慕姿.{0,4}(寫|著作|的書)|原著/.test(text);
+  const endorsed=/[他她]有推薦|周慕姿(?:老師)?(?:曾經|有|在節目裡)?(?:推[薦介]|薦讀)|[他她]推薦|老師推薦|老師推的/.test(text);
   const swap=/另一本|還有別|換一|別本|其他的|別的/.test(text);
   const ids=named ? [named.id] : (topics.find(([t])=>t===topic)?.[2]||"").split(" ");
   const id = ids.find(i=>{
@@ -100,8 +100,8 @@ export function lookup(text, memory, previous, shared, guide) {
   if(kind==="book"){
     const lead=id.startsWith("W")?"我會從周慕姿寫的":record.mention.relation==="明確薦讀"?"周慕姿在節目裡推薦過":record.mention.relation==="延伸閱讀舉例"?"節目裡舉過一個例子，叫做":"訪談裡談過";
     const end=id.startsWith("W")?"讀起。":"。";
-    const summary=id==="R03"?"這本書談長大以後，怎麼跟父母、伴侶和孩子互動。":episode.summary.split("。")[0]+"。";
-    const bridge=topic==="parent"?"爸媽說過什麼，跟你擔心他們怎麼想，可以先分開看。":"";
+    const summary=id==="W01" && topic==="parent" ? "可以留意書裡怎麼談責任和愧疚，不用急著替爸媽貼標籤。" : id==="R03"?"這本書談長大以後，怎麼跟父母、伴侶和孩子互動。":episode.summary.split("。")[0]+"。";
+    const bridge=topic==="parent" && !last && /怎麼想|想什麼|想法|心理|揣摩/.test(text)?"爸媽說過什麼，跟你擔心他們怎麼想，可以先分開看。":"";
     return {route:"book_recommendation",episode,reply:bridge+lead+"《"+episode.title+"》"+end+summary};
   }
   const title=episode.title.replace(/^(EP\d+)?【[^】]+】/,"");

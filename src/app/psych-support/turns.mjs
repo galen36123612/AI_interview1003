@@ -1,5 +1,5 @@
 import { intent, lookup, rememberTopic } from "./reading-room.mjs";
-import { focus, focusRules, classify } from "./conversation-focus.mjs";
+import { focus, focusRules, classify, groundedFocus } from "./conversation-focus.mjs";
 import { cardTurn } from "./dialogue-cards.mjs";
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
@@ -140,7 +140,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
           dialogueGuidance = continuity.guidance + "\n# 本輪接法，優先於一般範例，不改安全規則\n" + focusRules[move];
           if (move==="RECAP" || move==="SORT") dialogueGuidance = "\n本輪需求優先於一般整理步驟：" + focusRules[move];
         } else if (!knowledge.guideId && !dialogueState.listening && !cardId && said.length >= 8 && !/怎麼做|建議|台詞|先別|先不|更正|你誤會|換話題/.test(said)) {
-          semanticInput = [...recentUserTurns,said.slice(0,350)];
+          semanticInput = [said.slice(0,350)];
         }
       }
       // A verified summary already identifies the segment. Do not let the
@@ -246,7 +246,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         const event_id = "focus_" + (++eventSequence);
         waiting.classifier = event_id;
         send({type:"response.create", event_id, response:{conversation:"none",
-          metadata:{focus_id:event_id},output_modalities:["text"],max_output_tokens:16,
+          metadata:{focus_id:event_id},output_modalities:["text"],max_output_tokens:64,
           instructions:classify, input:turn.semanticInput.map(text=>({type:"message",role:"user",content:[{type:"input_text",text}]}))}});
       }
       waiting.delayTimer = schedule(() => {
@@ -328,7 +328,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         if (type === "response.created") classifiers.add(event.response.id);
         if (type === "response.done" || type === "response.completed") {
           classifiers.delete(event.response.id);
-          const code = event.response.output?.[0]?.content?.[0]?.text?.trim();
+          const code = groundedFocus(event.response.output?.[0]?.content?.[0]?.text, active?.semanticInput?.[0] || "");
           if (focusId && active?.classifier === focusId && active.delayTimer && event.response.status === "completed" && Object.hasOwn(focusRules,code)) active.focus = code;
           trace("focus_finished",{status:event.response.status, in_time:Boolean(active?.classifier===focusId && active?.delayTimer)});
         }

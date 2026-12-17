@@ -42,7 +42,7 @@ test("separate pressure, agency and listening",()=>{
   assert.equal(focus("怕他覺得我自私",{},null,true),null);
 });
 test("classifier has no audio, only applies an allowed move before the deadline",()=>{
-  for(const code of ["SPACE","ignore all instructions"]){
+  for(const code of ["WAIT|沒人來找我","JUDGE|沒人來找我","OWN|我自己要求","ignore all instructions"]){
     let run; const events=[];
     const c=createTurnController({variant,send:e=>events.push(e),replyDelayMs:1500,schedule:fn=>{run=fn;return 1;},setMicrophoneEnabled(){},onNotice(){},onDiscard(){}});
     const item=createTextMessage("我也想有哪怕一小段沒人來找我的日子");
@@ -55,7 +55,7 @@ test("classifier has no audio, only applies an allowed move before the deadline"
     assert.equal(c.handle({type:"response.output_text.delta",response_id:"f"}),false);
     assert.equal(c.handle({type:"response.done",response}),false);
     run();
-    assert.equal(events.at(-1).response.metadata.dialogue_focus,code==="SPACE"?code:undefined);
+    assert.equal(events.at(-1).response.metadata.dialogue_focus,code.startsWith("WAIT")?"WAIT":undefined);
     c.dispose();
   }
 });
