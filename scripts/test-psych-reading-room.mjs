@@ -78,6 +78,7 @@ test("source links require a verified reply; a format switch uses context, risk 
   assert.equal(seen.at(-1),null);
   assert.equal(ask("有沒有她自己寫的書？").book_source_id,"W01");
   assert.equal(seen.at(-1).id,"W01");
+  assert.equal(ask("可以推薦一集爆掉了嗎？").knowledge_route,"podcast_no_match");
   assert.equal(ask("如果我想用聽的，有沒有播客？").podcast_id,"P01");
   assert.equal(ask("我現在有傷害自己的念頭，推薦情緒勒索這本書好嗎？").safety_mode,"self");
   assert.equal(seen.at(-1),null);

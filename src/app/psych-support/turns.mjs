@@ -131,6 +131,8 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         const keep = legacy && (legacy.route.startsWith("podcast_followup") || legacy.route === "podcast_listen_only"
           || (legacy.episode && legacy.episode.id === resource?.episode?.id && asks?.kind !== "video" && !asks?.named));
         podcast = (keep ? legacy : resource || legacy)
+          || (asks && /推薦|介紹|推一集/.test(said) && /一集|節目|影片|播客|podcast/i.test(said)
+            ? {route:"podcast_no_match",reply:topic.care || topic.topic ? "我沒聽清楚後半句。你想聽跟剛才聊的事有關的節目嗎？" : "我沒聽清楚，你想聽哪個主題的節目？"} : null)
           || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources, cardState, card.ready, card.restPlan);
       }
       if (!podcast && knowledge.replyMode === "conversation" && (!knowledge.guideId || ["organize","listen"].includes(knowledge.guideId))) {
