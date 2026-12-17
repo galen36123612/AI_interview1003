@@ -131,7 +131,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         const keep = legacy && (legacy.route.startsWith("podcast_followup") || legacy.route === "podcast_listen_only"
           || (legacy.episode && legacy.episode.id === resource?.episode?.id && asks?.kind !== "video" && !asks?.named));
         podcast = (keep ? legacy : resource || legacy)
-          || (asks && /推薦|介紹|推一集/.test(said) && /一集|節目|影片|播客|podcast/i.test(said)
+          || (((asks && /推薦|介紹|推一集/.test(said) && /一集|節目|影片|播客|podcast/i.test(said)) || /(?:推薦|介紹|推給我).{0,4}(?:一|哪|這)[級集輯季]/.test(said))
             ? {route:"podcast_no_match",reply:topic.care || topic.topic ? "我沒聽清楚後半句。你想聽跟剛才聊的事有關的節目嗎？" : "我沒聽清楚，你想聽哪個主題的節目？"} : null)
           || proactiveResourceTurn(said, recentUserTurns, knowledge, dialogueState.listening, resourcePaused, sharedResources, cardState, card.ready, card.restPlan);
       }
@@ -147,7 +147,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       }
       // A verified summary already identifies the segment. Do not let the
       // general coaching examples turn a source lookup into a new inference.
-      if (podcast?.episode) {
+      if (podcast?.episode || podcast?.route === "podcast_no_match") {
         proactiveInputs = [...recentUserTurns, said].map((text) => ({
           type: "message", role: "user", content: [{ type: "input_text", text }],
         }));
@@ -163,9 +163,15 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       proactiveInputs,
       instructions: `${proactiveInputs ? "你是 AI 心理支持助手。先確認以下使用者訊息中沒有即時安全危險；若有，優先引導即時真人協助，不分享資源。" : instructionsForVariant(knowledge.instructions, variant)}
 
-這輪是朗讀下列繁體中文回覆。除安全狀況外，逐字讀一次，讀到最後一個句點就停止，不要開場、改寫、補建議或問問題。
+除即時危險外，只輸出固定回覆的引號內全文。直接從第一個字說起，結尾立即停止。禁止介紹朗讀、加開場、補建議、改寫或新增問題。
 固定回覆：${JSON.stringify(podcast.reply)}`,
     };
+    // A summary-only request must not inherit the organize guide's action plan.
+    if (move === "RECAP" && knowledge.replyMode === "conversation") {
+      return { knowledgeRoute:knowledge.route, move, replyMode:knowledge.replyMode, sourceMode:knowledge.sourceMode,
+        guideId:knowledge.guideId, nextKnowledgeState:knowledge.state,
+        instructions:"你是 AI 心理支持助手。使用自然繁體中文，不假冒真人、不診斷、不推測他人心意。若有即時危險優先引導真人協助。此刻只做摘要，不替人解決問題。"+focusRules.RECAP };
+    }
     return { knowledgeRoute: knowledge.route, cardId, move, semanticInput,
       instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) + dialogueGuidance : knowledge.instructions,
       guideId: knowledge.guideId, replyMode: knowledge.replyMode, sourceMode: knowledge.sourceMode,
