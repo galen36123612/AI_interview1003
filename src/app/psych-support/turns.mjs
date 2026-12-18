@@ -115,7 +115,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
     const moveHint = general && knowledge.guideId === "one_step" ? ""
-      : supportMove(utterance, knowledge.guideId, previousConcern === "check");
+      : supportMove(utterance, knowledge.guideId, previousConcern === "check" || previousConcern === "check_soft");
     let dialogueGuidance = moveHint ? "\n本輪優先接法（安全規則優先）：" + moveHint : "";
     if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId && !moveHint) {
       dialogueGuidance = "\n上一輪已經提問。除安全確認外，本輪只用陳述句說出剛聽懂的新細節與它的代價，句點停。";

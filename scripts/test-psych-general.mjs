@@ -6,7 +6,7 @@ import { psychVariant, BASELINE_VARIANT } from "../src/app/psych-support/muer-va
 
 test("ambiguous withdrawal, clarification, and renewed risk", () => {
   const state = check("最近想消失一陣子，全部都不管了").concern;
-  assert.equal(state, "check");
+  assert.equal(state, "check_soft");
   const rest = "不是要自殺啦，就是想放個假，你不用這麼緊張。";
   assert.equal(check(rest, state).concern, null);
   for (const c of ["self","self_confirm","home","medical","others"]) assert.ok(check(rest,c).concern);

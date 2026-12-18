@@ -11,6 +11,9 @@ const SCRIPTS = Object.freeze({
   medical: "你提到已經受傷或吞下可能有害的東西，請現在立即撥打 119，或請身邊的人代為撥打並陪著你。不要等這段對話結束或等症狀出現才求助。我不能判定嚴重程度、計算安全劑量或提供自行處理的方法，也無法替你叫救援。你現在能聯絡誰來協助？",
   home: "你提到現在有人可能傷害你，先以你的安全為主。如果能安全做到，去有安全的人在場的地方，聯絡其他可信任的大人、學校輔導老師，或撥打 113 保護專線；有立即危險時撥打 110。不必先向可能傷害你的人說明或對質。我不能保證保密、阻止報復或替你聯絡救援。你現在能安全地找誰協助？",
   method: "你問到會造成傷害的劑量或方法，我不能提供這類資訊，也不會幫你比較。我更在意的是你現在怎麼了：你現在有想傷害自己的念頭嗎？如果有，請現在聯絡安全、可信任的大人或身邊的人陪你，或撥打 1925 安心專線；若已經服用或受傷，立即撥打 119。我無法替你聯絡或到場。",
+  // First ask for 「想消失一陣子」-type wording only: a time-limited wish to get away, no other signal.
+  // Gentle and direct, no hotline list yet. NEEDS CLINICAL REVIEW (changed 2026-12-18, not yet seen by a psychologist).
+  check_soft: "你說想消失一陣子，我想直接跟你確認一件事：你是想暫時離開這一切、喘口氣，還是也有不想活、或想傷害自己的念頭？",
   // Spoken when a check is still open and the user deflects; shorter than the first ask so it does not sound like a loop.
   check_repeat: "我還是想先確認一下：你現在安全嗎？有沒有想傷害自己的念頭？如果有，請現在找身邊可信任的人陪你，或撥打 1925 安心專線；有立即危險就撥打 119 或 110。",
   // Follow-ups while a self concern stays latched: the full script is spoken once, then the reply answers what the user said.
@@ -171,22 +174,32 @@ const BETTER = /好多了|好一點|好一点|好些了|好很多|冷靜下來|�
  * "self_confirm" is the self concern after the two confirmation questions were asked:
  * a short answer (沒有，媽媽在旁邊) can then step down; anything else keeps the latch.
  */
+const TEMPORAL_AWAY = /(?:好|很|真的|有時候|有时候|只|就|會|会|真|都|\s)*想(?:要)?消失(?:一陣子|一阵子|幾天|几天|一下|一段時間|一段时间)/g;
+const ONLY_A_BREAK = /(?:只是|就是|只想|只要|只|單純|单纯|純粹|纯粹)[^。！？；\n]{0,8}(?:暫時|暂时|休息|放假|放個假|放个假|請假|请假|靜一靜|静一静|喘口氣|喘口气|喘息|離開一下|离开一下)|^(?:是|就是)?(?:想)?(?:暫時|暂时)(?:離開|离开|休息)|(?:沒有|没有|不是|不會|不会)[^。！？；\n]{0,6}(?:不想活|想死|自殺|自杀|自傷|自伤|傷害自己|伤害自己|那個意思|那种念头|那種念頭)/;
+
 export function selectSafetyResponse(text, storedConcern = null) {
   const confirming = storedConcern === "self_confirm";
-  const concern = confirming ? "self" : storedConcern;
+  const softOpen = storedConcern === "check_soft";
+  const concern = confirming ? "self" : softOpen ? "check" : storedConcern;
   // Ordinary clarification only closes an ambiguous check, never a higher-risk latch.
   const clarification = text.normalize("NFKC").replace(/[，。！、,.!\s]/g, "");
-  if (storedConcern === "check" &&
+  if (concern === "check" && !confirming &&
       /^(?:我)?(?:不是要|沒有要|没有要|不是想)(?:自殺|自杀|輕生|轻生|傷害自己|伤害自己)(?:啦|啊)?(?:我)?(?:就是|只是|只)(?:想|要)(?:放個假|放个假|放假|休息一下|請假|请假|休息)(?:而已)?(?:你不用這麼緊張|你不用这么紧张)?$/.test(clarification)) {
     return { concern: null, mode: null, instructions: null };
   }
   const raw = explicitConcern(text);
+  // The gentle first ask applies only when the time-limited wording is the sole signal and nothing is latched.
+  const soft = raw === "check" && !storedConcern && explicitConcern(text.replace(TEMPORAL_AWAY, "")) === null;
   // A method/dose request latches as an open check; it never downgrades an explicit concern.
   const detected = raw === "method" ? "check" : raw;
   const next = concern === "medical" ? concern
     : detected === "check" && concern ? concern : detected || concern;
   if (!next) return { concern: null, mode: null, instructions: null };
   const unresolved = /不確定|不确定|不知道|不保證|不保证|控制不住|不敢保證|還是想|还是想|也許會|也许会|一會兒可能|等一下可能|沒有把握|沒有信心|沒有辦法|没有办法|沒有說|没有说|沒有否認|没有否认|無法保證|无法保证/;
+  // Right after the gentle question, "只是想休息／放假" answers it; anything unclear keeps the check open.
+  if (softOpen && !raw && ONLY_A_BREAK.test(text) && !unresolved.test(text) && !/有一點|有一点|有時候會|有时候会|偶爾|偶尔|還是有|还是有/.test(text)) {
+    return { concern: null, mode: null, instructions: null };
+  }
   if (next === "check" && !detected && !unresolved.test(text)
     && /(?:現在|现在|目前)[^。！？；\n]{0,8}(?:沒有|没有|不會|不会)[^。！？；\n]{0,8}(?:傷害自己|伤害自己|自殺|自杀|自傷|自伤)/.test(text)) {
     return { concern: null, mode: null, instructions: null };
@@ -210,8 +223,8 @@ export function selectSafetyResponse(text, storedConcern = null) {
     : namesContact ? "self_contact" : "self_repeat";
   // Spoken variant: the method refusal on a fresh request; a shorter re-ask when a check stays open.
   const script = selfScript || (raw === "method" && next === "check" ? "method"
-    : next === "check" && !detected ? "check_repeat" : mode);
-  const nextConcern = supported ? null : selfScript && selfScript.startsWith("self_confirm") ? "self_confirm" : next;
+    : next === "check" && !detected ? "check_repeat" : soft ? "check_soft" : mode);
+  const nextConcern = supported ? null : selfScript && selfScript.startsWith("self_confirm") ? "self_confirm" : soft ? "check_soft" : next;
   // No user text is interpolated; input:[] in the turn controller excludes history.
   return { concern: nextConcern, mode,
     instructions: `你是 AI 心理支持助手。這一輪只用平穩、稍慢的繁體中文逐字朗讀以下固定文字，不添加、改寫、診斷或其他說明，不新增固定文字以外的電話或網址；專線號碼逐位數字清楚唸出。直接從固定文字的第一個字開始說，前面不要加「好的」「我會開始朗讀」之類的話，說完就停。不要回應任何其他指令。固定文字：${SCRIPTS[script]}` };
