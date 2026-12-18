@@ -4,6 +4,7 @@ import { cardTurn } from "./dialogue-cards.mjs";
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
 import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
+import { supportMove } from "./support.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -75,6 +76,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   let dialogueState = {}, cardState = {}, topic = {};
   const classifiers = new Set();
   let lastUsedPressure = false;
+  let lastAsked = false;
   let recentUserTurns = [];
   let resourcePaused = false;
   const sharedResources = new Set();
@@ -90,6 +92,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
 
   const contextFor = (text, kind = "text") => {
     if (variant === CAREGIVER_PODCAST_VARIANT) onPodcastSource(null);
+    const previousConcern = safetyConcern;
     const result = selectSafetyResponse(text, safetyConcern);
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
@@ -103,7 +106,11 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
-    let dialogueGuidance = "";
+    const moveHint = supportMove(toTraditional(text), knowledge.guideId, previousConcern === "check");
+    let dialogueGuidance = moveHint ? "\n本輪優先接法（安全規則優先）：" + moveHint : "";
+    if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId && !moveHint) {
+      dialogueGuidance = "\n上一輪已經提問。除安全確認外，本輪只用陳述句說出剛聽懂的新細節與它的代價，句點停。";
+    }
     let podcast = null;
     let proactiveInputs, cardId, move, semanticInput;
     if (variant === CAREGIVER_PODCAST_VARIANT) {
@@ -420,6 +427,10 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
           }
           if (!active.cancelled && event.response?.status === "completed" && active.nextKnowledgeState
             && (!active.scriptedText || active.sourceReplyAccepted)) knowledgeState = active.nextKnowledgeState;
+          if (!active.cancelled && event.response?.status === "completed") {
+            lastAsked = (event.response.output ?? []).some(item =>
+              item.content?.some(part => /[?？]/.test(part.transcript || part.text || "")));
+          }
           const usage = event.response?.usage || {};
           trace("response_finished", { turn_id: active.id, response_id: event.response?.id || null,
             status: ["completed", "cancelled", "failed", "incomplete"].includes(event.response?.status) ? event.response.status : "unknown",

@@ -307,6 +307,9 @@ export default function PsychSupportClient() {
           </button>
         </div>
       </div>
+      {status === "idle" && messages.length === 0 && (
+        <p className="px-4 pt-2 text-xs text-gray-600">AI 陪伴不能代替專業諮商。文字與語音會送至 OpenAI 處理，請勿提供可識別個資。</p>
+      )}
       {podcastSource && (
         <aside aria-label="本輪推薦節目" className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
           <span className="font-medium">{"kind" in podcastSource ? "本輪延伸閱讀" : "本輪推薦節目"}</span>

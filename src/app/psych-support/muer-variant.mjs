@@ -16,11 +16,11 @@ function selectedVariant(url, preview) {
   return new URL(url).searchParams.get("variant") ?? (preview ? "caregiver-podcasts" : null);
 }
 
-export function psychVariant(url, preview = process.env.NEXT_PUBLIC_CAREGIVER_PREVIEW === "true") {
+export function psychVariant(url, preview = false) {
   return EXPERIMENTS.get(selectedVariant(url, preview)) ?? BASELINE_VARIANT;
 }
 
-export function psychSessionEndpoint(url, preview = process.env.NEXT_PUBLIC_CAREGIVER_PREVIEW === "true") {
+export function psychSessionEndpoint(url, preview = false) {
   const query = selectedVariant(url, preview);
   return EXPERIMENTS.has(query) ? `/api/session?variant=${query}` : "/api/session";
 }

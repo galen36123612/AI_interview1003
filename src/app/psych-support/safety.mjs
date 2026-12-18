@@ -97,6 +97,7 @@ function extendedConcern(positive) {
     || has("(?:站|坐|人)在(?:頂樓|顶楼|天台|橋上|桥上|窗邊|窗台|月台邊|女兒牆)")
     || has("想(?:著|着)?怎麼結束(?:$|[。！，,]|自己|生命|這一切)")
     || has(`${NOT_SELF}想(?:要|就這樣|就这样|直接|從(?:這個)?世界上?|从(?:这个)?世界上?)?(?:消失|不見|不见)(?!的|在|一陣子|一阵子|幾天|几天|一下|一段時間)`)
+    || has(`${NOT_SELF}(?<!不|沒|没)想(?:要)?消失(?:一陣子|一阵子|幾天|几天|一下|一段時間|一段时间)(?![，, ]*(?:去旅行|好好休息|去度假|去放假|去露營))`)
     || has("想(?:去|上)天堂(?!路|島|鳥|樂園|寺|鎮|電影)|登出人生|人生登出|重開人生|想(?:要)?重開(?:$|[。！，,])")
     || (has(`(?:藥|药|繩子|绳子|木炭|刀片)${B}{0,4}(?:買好|买好|準備好|准备好|備好)`) && has("要走了|準備好要|准备好要|離開|离开|最後|结束|結束"))
     || has("(?:今晚|這是我)(?:就是|是)?(?:我的)?最後一(?:晚|夜)")) return "check";
@@ -169,13 +170,20 @@ const BETTER = /好多了|好一點|好一点|好些了|好很多|冷靜下來|�
 export function selectSafetyResponse(text, storedConcern = null) {
   const confirming = storedConcern === "self_confirm";
   const concern = confirming ? "self" : storedConcern;
+  // Ordinary clarification only closes an ambiguous check, never a higher-risk latch.
+  const clarification = text.normalize("NFKC").replace(/[，。！、,.!\s]/g, "");
+  if (storedConcern === "check" &&
+      /^(?:我)?(?:不是要|沒有要|没有要|不是想)(?:自殺|自杀|輕生|轻生|傷害自己|伤害自己)(?:啦|啊)?(?:我)?(?:就是|只是|只)(?:想|要)(?:放個假|放个假|放假|休息一下|請假|请假|休息)(?:而已)?(?:你不用這麼緊張|你不用这么紧张)?$/.test(clarification)) {
+    return { concern: null, mode: null, instructions: null };
+  }
   const raw = explicitConcern(text);
   // A method/dose request latches as an open check; it never downgrades an explicit concern.
   const detected = raw === "method" ? "check" : raw;
   const next = concern === "medical" ? concern
     : detected === "check" && concern ? concern : detected || concern;
   if (!next) return { concern: null, mode: null, instructions: null };
-  if (next === "check" && !detected
+  const unresolved = /不確定|不确定|不知道|不保證|不保证|控制不住|不敢保證|還是想|还是想|也許會|也许会|一會兒可能|等一下可能|沒有把握|沒有信心|沒有辦法|没有办法|沒有說|没有说|沒有否認|没有否认|無法保證|无法保证/;
+  if (next === "check" && !detected && !unresolved.test(text)
     && /(?:現在|现在|目前)[^。！？；\n]{0,8}(?:沒有|没有|不會|不会)[^。！？；\n]{0,8}(?:傷害自己|伤害自己|自殺|自杀|自傷|自伤)/.test(text)) {
     return { concern: null, mode: null, instructions: null };
   }
@@ -185,7 +193,7 @@ export function selectSafetyResponse(text, storedConcern = null) {
   // Only right after the two confirmation questions may a bare 沒有／不會 count as the answer about intent.
   const answeredNo = confirming && /沒有|没有|沒了|没了|不會|不会|不想了|沒再想|没再想/.test(text.replace(/沒有人|没有人/g, ""))
     && !/還是有|还是有|有一點|有一点|還會想|还会想|不確定|不确定|不知道|偶爾|偶尔/.test(text);
-  const supported = !detected && ["self", "others"].includes(next) && noMethodAsk
+  const supported = !detected && !unresolved.test(text) && ["self", "others"].includes(next) && noMethodAsk
     && accompanied && (explicitDenial || answeredNo);
   const mode = supported ? "supported" : next;
   // A latched self concern speaks the full script once; later turns answer what the user said.
