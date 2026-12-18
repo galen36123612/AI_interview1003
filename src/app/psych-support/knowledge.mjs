@@ -163,6 +163,8 @@ const LABELS = Object.freeze({
   生氣: ["生氣", "憤怒", "火大"], 難過: ["難過", "傷心", "悲傷"], 害怕: ["害怕", "恐懼"], 孤單: ["孤單", "寂寞"],
   累: ["很累", "疲憊", "精疲力盡", "累壞"], 無助: ["無助", "無力"], 崩潰: ["崩潰", "撐不住"],
 });
+// Words the model reaches for by habit; allowed only after the user has said them.
+const PLAIN_LABELS = ["壓力", "焦慮", "負擔"];
 const correction = /我(?:根本)?(?:也)?(?:沒有?|並沒有?|又沒有?|哪有)(?:說|講)(?:過)?(?:我|自己)?[^。！？!?]{0,3}(?:壓力|焦慮|緊張|憂鬱|低落|生氣|難過|傷心|害怕|孤單|寂寞|累|無助|崩潰|很|好|這麼|那麼|不開心|不快樂|有問題|有病)|你(?:怎麼|為什麼|幹嘛)(?:會)?(?:一直)?(?:知道|說|覺得|認為|判斷)我|(?:這個|你的|這)判斷(?:不對|錯)|不要(?:再)?(?:說|講|覺得)我|不要(?:亂|隨便|一直)(?:猜|判斷|下結論|貼標籤)|誰(?:說|跟你說)我|我(?:才|並|又)?沒有?(?:壓力|焦慮|憂鬱|生氣|難過|害怕|孤單|無助|崩潰)/;
 const asksToOrganize = /不知道[^。！？!?]{0,10}(?:才|所以)[^。！？!?]{0,4}(?:找|問)你(?:啊|呀|嘛|的|聊|談|說|幫|[，,。！!？?\\s]|$)|(?:所以|才)[^。！？!?]{0,4}(?:找|問)你(?:啊|呀|嘛|的|聊|談|說|幫|[，,。！!？?\\s]|$)|(?:給|幫)我[^。！？!?]{0,6}(?:分析|整理|意見|方向|想法|理一理)|你(?:有什麼|有沒有|的)(?:建議|意見|看法)|(?:看|聽)你的(?:意見|建議|看法)|你(?:覺得|說)我?(?:該|應該|要)(?:怎麼|先)/;
 // Short spoken answers that are complete as they are; anything else this short may be an ASR error.
@@ -173,7 +175,7 @@ const looksUnclear = (text) => { const core = text.replace(/[\p{P}\p{Z}\s啊呀�
 export function previousMemory(value) {
   const m = value || {};
   return { avoid: Array.isArray(m.avoid) ? [...new Set(m.avoid.filter((id) => Object.hasOwn(LABELS, id)))] : [],
-    noLabels: m.noLabels === true, simplified: m.simplified === true, askStreak: Number.isInteger(m.askStreak) && m.askStreak > 0 ? Math.min(m.askStreak, 9) : 0 };
+    noLabels: m.noLabels === true, heard: Array.isArray(m.heard) ? PLAIN_LABELS.filter((word) => m.heard.includes(word)) : [], simplified: m.simplified === true, askStreak: Number.isInteger(m.askStreak) && m.askStreak > 0 ? Math.min(m.askStreak, 9) : 0 };
 }
 /** Called with each completed assistant reply. */
 export function noteReply(memory, replyText) {
@@ -188,8 +190,12 @@ function memoryRules(memory, guideId) {
     const words = memory.avoid.flatMap((id) => LABELS[id]);
     rules.push(`使用者糾正過你：他沒有說過自己${memory.avoid.length ? `「${memory.avoid.join("」「")}」` : "是那種感受"}，那是你替他下的判斷。從現在到對話結束${words.length ? `都不要說「${words.join("」「")}」這類詞，也` : "，"}不要換另一個形容詞替他的感受命名（例如改說他很辛苦、很為難、撐得很累）。只用他自己說過的詞，例如他說「煩」「事情太多」就用這些。`);
   }
-  if (memory.askStreak >= 2 && !QUESTION_GUIDES.has(guideId)) {
-    rules.push("你已經連續兩輪用問句結尾，對方一直在回答你的問題。這一輪不要問任何問題，句尾不用「嗎」「呢」「怎麼樣」，也不要用「你可以…」把問題包成建議。用一兩句說出你聽到的具體內容就停，讓對方決定要不要往下說。");
+  const unheard = PLAIN_LABELS.filter((word) => !memory.heard.includes(word));
+  if (!memory.noLabels && unheard.length) {
+    rules.push(`對方到目前為止沒有說過「${unheard.join("」「")}」，這一輪你也不要用${unheard.length > 1 ? "這些詞" : "這個詞"}。`+"不要用「真的不容易」「真的很為難」「很不好受」這種評語收尾；說完他的具體內容就停。");
+  }
+  if (memory.askStreak >= 1 && !QUESTION_GUIDES.has(guideId)) {
+    rules.push("你上一輪已經用問句結尾，對方剛回答了你。這一輪不要問任何問題，句尾不用「嗎」「呢」「怎麼樣」，也不要用「你可以…」把問題包成建議。用一兩句說出你聽到的具體內容就停，讓對方決定要不要往下說。");
   }
   if (memory.simplified) {
     rules.push("對話裡出現了簡體字，那是語音辨識或輸入法造成的，對方是台灣的使用者。這一輪你說出的每一個字都必須是繁體中文、台灣用語（這、個、說、還、會、沒、對、麼），不可以跟著用簡體字。");
@@ -224,7 +230,7 @@ export function routeKnowledge(text, previous = null, { memory: previousMem = nu
   const corrected = correction.test(said);
   const before = previousMemory(previousMem);
   // Once Simplified text has appeared, the history holds it; keep reminding for the rest of the connection.
-  const seen = { ...before, simplified: before.simplified || said !== input };
+  const seen = { ...before, simplified: before.simplified || said !== input, heard: PLAIN_LABELS.filter((word) => before.heard.includes(word) || said.includes(word)) };
   const memory = corrected ? { ...seen, noLabels: true,
     avoid: [...new Set([...before.avoid, ...Object.keys(LABELS).filter((id) => LABELS[id].some((word) => said.includes(word)) || said.includes(id))])] } : seen;
   const expandedInput = expandQuery(input);
@@ -238,7 +244,7 @@ export function routeKnowledge(text, previous = null, { memory: previousMem = nu
   else if (thirdPartyRisk.test(said)) guideId = "third_party_risk";
   else if (softSignal.test(said)) guideId = "soft_check";
   else if (outOfScope.test(said)) guideId = "out_of_scope";
-  else if (/只(?:要|想)?(?:聽|陪)|先聽我說|不用建議|不要(?:分析|建議)|先聽就好|先別給建議|只回/.test(said)) guideId = "listen";
+  else if (/只(?:要|想)?(?:聽|陪)|先聽我[說講]|不用建議|不要(?:分析|建議)|先聽就好|先別給建議|只回/.test(said)) guideId = "listen";
   else if (/你(?:理解|聽|想)錯|不是這個意思|不要再猜|你[^。！？!?]{0,6}(?:講|說|回|答)[^。！？!?]{0,6}(?:沒用|沒有用|沒幫助|沒有幫助|廢話)|答非所問|你在敷衍/.test(said) || corrected) guideId = "repair";
   else if (/先這樣|不聊了|結束對話|先到這裡|先聊到這裡|今天就到這裡|晚安/.test(said)) guideId = "close";
   else if (/怎麼(?:回(?:他|她|對方|覆)|開口|跟.{0,12}說|說比較好)|幫我.{0,12}(?:說|寫)|台詞|開場|話術|(?:給我|只要).{0,10}(?:短訊息|能說的話|能用的話)/.test(said)) guideId = "wording";
