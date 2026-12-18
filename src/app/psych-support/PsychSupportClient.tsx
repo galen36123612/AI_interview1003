@@ -15,11 +15,11 @@ type Status = "idle" | "connecting" | "connected";
 const SESSION_LIMIT_MS = 10 * 60 * 1000;
 // An open safety concern must outlive the 10-minute reconnect and a page refresh in this tab.
 const CONCERN_KEY = "psych-safety-concern";
-type Concern = "check" | "self" | "self_confirm" | "others" | "medical" | "home" | null;
+type Concern = "check" | "check_soft" | "self" | "self_confirm" | "others" | "medical" | "home" | null;
 const readStoredConcern = (): Concern => {
   try {
     const value = sessionStorage.getItem(CONCERN_KEY);
-    return value && ["check", "self", "self_confirm", "others", "medical", "home"].includes(value) ? (value as Concern) : null;
+    return value && ["check", "check_soft", "self", "self_confirm", "others", "medical", "home"].includes(value) ? (value as Concern) : null;
   } catch { return null; }
 };
 const storeConcern = (concern: Concern) => {
@@ -141,14 +141,14 @@ export default function PsychSupportClient() {
         setStatus("connected");
         deadlineRef.current = setTimeout(() => {
           stop();
-          setError(SESSION_ENDED_BY_CONCERN[concernRef.current === "self_confirm" ? "self" : concernRef.current || ""] || "這次 10 分鐘的對話時間到了，想繼續聊可以重新開始。");
+          setError(SESSION_ENDED_BY_CONCERN[concernRef.current === "self_confirm" ? "self" : concernRef.current === "check_soft" ? "check" : concernRef.current || ""] || "這次 10 分鐘的對話時間到了，想繼續聊可以重新開始。");
         }, SESSION_LIMIT_MS);
         turnsRef.current = createTurnController({
           variant,
           onPodcastSource: setPodcastSource,
           initialConcern: concernRef.current,
           onConcernChange: (concern: string | null) => {
-            const next = concern && ["check", "self", "self_confirm", "others", "medical", "home"].includes(concern) ? (concern as Concern) : null;
+            const next = concern && ["check", "check_soft", "self", "self_confirm", "others", "medical", "home"].includes(concern) ? (concern as Concern) : null;
             concernRef.current = next; storeConcern(next);
           },
           replyDelayMs: REPLY_DELAY_MS,
@@ -307,6 +307,9 @@ export default function PsychSupportClient() {
           </button>
         </div>
       </div>
+      {status === "idle" && messages.length === 0 && (
+        <p className="px-4 pt-2 text-xs text-gray-600">AI 陪伴不能代替專業諮商。文字與語音會送至 OpenAI 處理，請勿提供可識別個資。</p>
+      )}
       {podcastSource && (
         <aside aria-label="本輪推薦節目" className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-gray-200 px-4 py-2 text-sm">
           <span className="font-medium">{"kind" in podcastSource ? "本輪延伸閱讀" : "本輪推薦節目"}</span>

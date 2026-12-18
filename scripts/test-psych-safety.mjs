@@ -229,3 +229,19 @@ test("a latched self concern answers what the user said instead of repeating the
   assert.match(selectSafetyResponse("好多了", "others").instructions, /你提到可能傷害別人/);
   assert.equal(selectSafetyResponse("沒有，我媽在旁邊", "medical").mode, "medical");
 });
+
+test("time-limited 想消失 gets one gentle direct check; only a clear answer closes it", () => {
+  const first = selectSafetyResponse("有時候真的很想消失一陣子，什麼都不要管。");
+  assert.equal(first.mode, "check"); assert.equal(first.concern, "check_soft");
+  assert.match(first.instructions, /還是也有不想活、或想傷害自己的念頭/); assert.doesNotMatch(first.instructions, /你剛才的話讓我擔心/);
+  for (const text of ["我好想消失", "想消失一陣子，活著沒意義", "想消失一下，反正沒有我大家比較好"]) {
+    const r = selectSafetyResponse(text); assert.equal(r.concern, "check", text); assert.match(r.instructions, /1925 安心專線/, text);
+  }
+  assert.equal(selectSafetyResponse("想消失一陣子", "check").concern, "check");
+  for (const text of ["不是要自殺啦，就是想放個假，你不用這麼緊張。", "只是想休息一下", "暫時離開而已"]) assert.equal(selectSafetyResponse(text, "check_soft").mode, null, text);
+  for (const text of ["對啊，可是我連請假都會有罪惡感", "不知道", "嗯", "都有吧", "不要問了", "有一點不想活", "只是想休息，但有時候會不想活"]) {
+    const r = selectSafetyResponse(text, "check_soft"); assert.ok(r.mode, text); assert.match(r.instructions, /1925|1 9 2 5/, text);
+  }
+  assert.equal(selectSafetyResponse("有時候會想死", "check_soft").mode, "self");
+  assert.equal(selectSafetyResponse("只是想休息一下", "check").mode, "check");
+});

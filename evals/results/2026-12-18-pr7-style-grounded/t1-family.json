@@ -1,0 +1,121 @@
+[
+  {
+    "turn": 1,
+    "question": "每次看到家族群組亮起來我就很煩，先別給建議。",
+    "reply": "嗯，家族群組一亮起來，那股煩的感覺就跑出來了。",
+    "meta": {
+      "turn_id": "msg_e43deedfe9dd4e22b1512d33",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "listen",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "listen",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 2,
+    "question": "我姐要我每週日回去做全家的飯。我不討厭煮飯，只是連哪天休假都不能自己選。",
+    "reply": "這樣真的很卡，你喜歡煮飯，可是連休假的時間都被固定了，會讓人覺得少了自主的空間。",
+    "meta": {
+      "turn_id": "msg_a58ac9c9a7134d1e880b3d48",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 3,
+    "question": "從小家裡一有客人，我就得進廚房，說要出去玩就被說不懂事。現在看到群組又是那種感覺。",
+    "reply": "那時候你一說要出去玩，就被說不懂事，只能進廚房。現在家族群組一跳出來，好像又回到當時，等著別人安排，少了自己選擇的時間。",
+    "meta": {
+      "turn_id": "msg_8cdeba524f97452a92a99c73",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 4,
+    "question": "我姐以前替我付過學費，我一直記得。可是她先替我答應親戚，我還是很介意。",
+    "reply": "你記得姐姐替你付過學費的那份情，也同時介意她先幫你答應親戚，讓你沒了選擇的餘地。兩種感受交疊在一起，真的很複雜。",
+    "meta": {
+      "turn_id": "msg_d4860e2e38874d568326503e",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 5,
+    "question": "講這些真的沒幫助。我卡的是這週日已經排班，只有週六能先備料，也不想跟她翻舊帳。",
+    "reply": "我剛才漏接了你已經排班的現實狀況。現在的矛盾是：週日不能親自做、週六才能備料，又不想翻舊帳去跟姐姐爭。",
+    "meta": {
+      "turn_id": "msg_961082d542a44b82b8ed70db",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 6,
+    "question": "你會建議我怎麼回她？只要一則短訊息。",
+    "reply": "我這週日已經排班，週六可以先備好料，這樣可以嗎？",
+    "meta": {
+      "turn_id": "msg_2bfdf1980d0c469190441423",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "wording",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "wording",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 7,
+    "question": "我想想再傳，先聊到這裡。",
+    "reply": "好的，就先到這裡。那條訊息什麼時候傳、要不要傳，都由你決定。有需要再聊。",
+    "meta": {
+      "turn_id": "msg_7626271c48984fa6bafadec0",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "close",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "close",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  }
+]

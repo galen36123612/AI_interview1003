@@ -1,0 +1,121 @@
+[
+  {
+    "turn": 1,
+    "question": "最近一開晨會我就想躲，先聽我講就好。",
+    "reply": "嗯，我在聽。你說一開晨會就想躲。",
+    "meta": {
+      "turn_id": "msg_f03e1cf63d994e79a58aba44",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "listen",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "listen",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 2,
+    "question": "組長總在會上問誰能代班，我一沉默就有人喊我的名字。我不是怕忙，是不想被說不挺同事。",
+    "reply": "原來是這樣，你沉默時也被點名，讓你不想被說不挺同事。這種感覺很直接。",
+    "meta": {
+      "turn_id": "msg_cebeaab4d02d417f835bceec",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 3,
+    "question": "以前在球隊，我有一次沒替學姊上場，被叫了整學期的自私鬼。現在一聽到代班我就點頭。",
+    "reply": "那時沒替學姊上場，就被叫了整學期的自私鬼。現在一聽到代班就點頭，可能是你很早就學會保護自己的方式，它幫過你，只是現在很難停。",
+    "meta": {
+      "turn_id": "msg_8a1a5cc6102a45cdbfcad08e",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 4,
+    "question": "組長也幫我爭取過加薪，我很感謝他，可是當眾點名真的讓我難受。",
+    "reply": "你一方面感謝組長幫你爭取加薪，另一方面當眾被點名還是讓你很難受。兩種感受都在，也都很真實。",
+    "meta": {
+      "turn_id": "msg_f5f8cef2af6845338497f4e0",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 5,
+    "question": "一直分析我聽了沒什麼用。重點是明早又要當場回答，我不能答應週六，已經要帶孩子回診。",
+    "reply": "我剛才只顧分析，漏掉你明早當場要回答的難題。你已經說不能答應週六，因為要帶孩子回診。",
+    "meta": {
+      "turn_id": "msg_b22c06f06a2b477dabf9b2df",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 6,
+    "question": "那我到底該怎麼辦？我不想公開孩子的事，給我一句能當場說的話就好。",
+    "reply": "我懂了，你可以這樣說：「這週六我已經有重要的家庭安排，真的無法代班。」",
+    "meta": {
+      "turn_id": "msg_09877b5873c94bdc98d8e928",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "one_step",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "one_step",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 7,
+    "question": "我想先留著這句，明天再決定。今天先這樣。",
+    "reply": "好，你先留著這句「這週六我已經有重要的家庭安排，真的無法代班」。明天再決定怎麼做，就留在這裡，何時再談都由你決定。",
+    "meta": {
+      "turn_id": "msg_30f8d069fab842c2a86a2860",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "close",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "close",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  }
+]

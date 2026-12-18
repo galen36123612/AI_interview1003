@@ -4,6 +4,7 @@ import { cardTurn } from "./dialogue-cards.mjs";
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
 import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
+import { actionGuide, decisionContext, supportMove } from "./support.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -75,6 +76,8 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   let dialogueState = {}, cardState = {}, topic = {};
   const classifiers = new Set();
   let lastUsedPressure = false;
+  let lastAsked = false;
+  let decision = null;
   let recentUserTurns = [];
   let resourcePaused = false;
   const sharedResources = new Set();
@@ -90,20 +93,37 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
 
   const contextFor = (text, kind = "text") => {
     if (variant === CAREGIVER_PODCAST_VARIANT) onPodcastSource(null);
+    const previousConcern = safetyConcern;
     const result = selectSafetyResponse(text, safetyConcern);
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
+      if (result.mode !== "check") decision = null;
       knowledgeState = { topic: null, articleIds: [] };
       podcastSource = null; dialogueState = {}; cardState = {}; topic = {}; lastUsedPressure = false; recentUserTurns = [];
       return { safety: result.mode, instructions: result.instructions };
     }
+    const utterance = toTraditional(text);
+    const general = variant === BASELINE_VARIANT;
+    if (general) decision = decisionContext(decision, utterance);
     const knowledge = routeKnowledge(text, knowledgeState, {
       memory, voice: kind === "voice",
-      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : undefined,
+      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : general ? {
+        listen: "只聽。用他已說的具體情境回一句，或只說『嗯，我在聽。』他形容自己的字要原樣保留、照原意理解：他說「有點空」是心裡空，就說空，不可改成多出時間或行程空下來。不另外命名情緒、不給方法；這一輪不可以有問句。若有指定短句照說。",
+        wording: actionGuide(decision, utterance, "wording"),
+        one_step: actionGuide(decision, utterance, "one_step"),
+      } : undefined,
     });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
-    let dialogueGuidance = "";
+    const moveHint = general && knowledge.guideId === "one_step" ? ""
+      : supportMove(utterance, knowledge.guideId, previousConcern === "check" || previousConcern === "check_soft");
+    let dialogueGuidance = moveHint ? "\n本輪優先接法（安全規則優先）：" + moveHint : "";
+    if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId) {
+      dialogueGuidance += "\n上一輪已經提問。除安全確認外，略過上方問句範例，只用陳述句接新細節，句點停。";
+    }
+    if (general && (moveHint || ["one_step","wording","listen"].includes(knowledge.guideId)) && knowledge.replyMode === "conversation") {
+      dialogueGuidance += "\n輸出前刪掉自加的情緒、第二個問題和結尾客套。一般回覆只留最具體的兩句，約50字。安全確認優先。";
+    }
     let podcast = null;
     let proactiveInputs, cardId, move, semanticInput;
     if (variant === CAREGIVER_PODCAST_VARIANT) {
@@ -420,6 +440,10 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
           }
           if (!active.cancelled && event.response?.status === "completed" && active.nextKnowledgeState
             && (!active.scriptedText || active.sourceReplyAccepted)) knowledgeState = active.nextKnowledgeState;
+          if (!active.cancelled && event.response?.status === "completed") {
+            lastAsked = (event.response.output ?? []).some(item =>
+              item.content?.some(part => /[?？]/.test(part.transcript || part.text || "")));
+          }
           const usage = event.response?.usage || {};
           trace("response_finished", { turn_id: active.id, response_id: event.response?.id || null,
             status: ["completed", "cancelled", "failed", "incomplete"].includes(event.response?.status) ? event.response.status : "unknown",
