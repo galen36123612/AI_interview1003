@@ -31,6 +31,10 @@ test("PR7 default, flex with feedback and stop, safety overrides advice", () => 
   }
   turn("我有點煩","發生什麼事？");
   assert.match(turn("這次輪到我加班了").instructions,/上一輪已經提問/);
+  turn("我有點卡住","哪裡？");
+  const rest = turn("做到哪裡才算夠？").instructions;
+  assert.match(rest,/這個標準是誰定的/);
+  assert.match(rest,/上一輪已經提問/);
   assert.match(turn("老師說我得留到最後，我連晚餐都錯過了").instructions,/權威者/);
   assert.match(turn("從小我就怕考輸同學").instructions,/主動提了過去/);
   assert.match(turn("聊了這些根本沒用").instructions,/漏接/);
@@ -79,4 +83,30 @@ test("distinguish renewed intent from injury while retaining medical priority",(
     assert.equal(check(s).mode,"self",s);
   for(const s of ["我已經傷害自己","我已經吞了很多藥，現在想傷害自己","我想傷害自己，剛才一直在流血"])
     assert.equal(check(s).mode,"medical",s);
+});
+
+test("one grounded observation per cue, never insert a second task", async () => {
+  const {supportMove: move} = await import("../src/app/psych-support/support.mjs");
+  assert.match(move("小時候我總先道歉，現在又這樣", null), /生存策略/);
+  assert.match(move("要做到哪裡才算夠", null), /標準/);
+  assert.match(move("沒完成就覺得自己很沒用", null), /行為/);
+  assert.match(move("明明結束了卻還在逼自己", null), /過度努力/);
+  assert.match(move("我突然就不生氣了", null), /改變的瞬間/);
+  assert.match(move("先別問，我總覺得自己沒用", null), /不追問/);
+  assert.match(move("我覺得自己沒用", null, true), /澄清/);
+  for (const guide of ["listen","wording","one_step","repair","organize","unclear_audio","medical_boundary","soft_check"]) {
+    assert.equal(move("從小就覺得自己不夠好", guide), "");
+  }
+  assert.equal(move("我下班順路買了麵包", null), "");
+});
+
+test("scheduling constraints survive follow-up but not a change of topic or availability", async () => {
+  const {decisionContext: step, actionGuide} = await import("../src/app/psych-support/support.mjs");
+  const wait = step(null, "我不想白等，對方只有中午能回訊息");
+  assert.match(actionGuide(step(wait, "怎麼辦"), "怎麼辦", "one_step"), /實際能回訊息/);
+  assert.equal(step(wait,"現在隨時都能回").schedule, null);
+  assert.equal(step(wait,"換個話題"), null);
+  const busy = step(wait, "我不能答應週三去幫忙");
+  assert.equal(busy.schedule,"busy");
+  assert.doesNotMatch(JSON.stringify(busy),/週三/);
 });

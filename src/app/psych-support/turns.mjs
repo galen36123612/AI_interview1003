@@ -108,6 +108,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     const knowledge = routeKnowledge(text, knowledgeState, {
       memory, voice: kind === "voice",
       conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : general ? {
+        listen: "只聽。用他已說的具體情境回一句，或只說『嗯，我在聽。』不命名情緒、不給方法、不追問。若有指定短句照說。",
         wording: actionGuide(decision, utterance, "wording"),
         one_step: actionGuide(decision, utterance, "one_step"),
       } : undefined,
@@ -117,8 +118,11 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     const moveHint = general && knowledge.guideId === "one_step" ? ""
       : supportMove(utterance, knowledge.guideId, previousConcern === "check" || previousConcern === "check_soft");
     let dialogueGuidance = moveHint ? "\n本輪優先接法（安全規則優先）：" + moveHint : "";
-    if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId && !moveHint) {
-      dialogueGuidance = "\n上一輪已經提問。除安全確認外，本輪只用陳述句說出剛聽懂的新細節與它的代價，句點停。";
+    if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId) {
+      dialogueGuidance += "\n上一輪已經提問。除安全確認外，略過上方問句範例，只用陳述句接新細節，句點停。";
+    }
+    if (general && (moveHint || ["one_step","wording","listen"].includes(knowledge.guideId)) && knowledge.replyMode === "conversation") {
+      dialogueGuidance += "\n輸出前刪掉自加的情緒、第二個問題和結尾客套。一般回覆只留最具體的兩句，約50字。安全確認優先。";
     }
     let podcast = null;
     let proactiveInputs, cardId, move, semanticInput;
