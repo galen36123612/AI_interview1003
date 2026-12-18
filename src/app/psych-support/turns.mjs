@@ -4,7 +4,7 @@ import { cardTurn } from "./dialogue-cards.mjs";
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
 import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
-import { supportMove } from "./support.mjs";
+import { actionGuide, decisionContext, supportMove } from "./support.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -77,6 +77,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   const classifiers = new Set();
   let lastUsedPressure = false;
   let lastAsked = false;
+  let decision = null;
   let recentUserTurns = [];
   let resourcePaused = false;
   const sharedResources = new Set();
@@ -96,17 +97,25 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     const result = selectSafetyResponse(text, safetyConcern);
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
+      if (result.mode !== "check") decision = null;
       knowledgeState = { topic: null, articleIds: [] };
       podcastSource = null; dialogueState = {}; cardState = {}; topic = {}; lastUsedPressure = false; recentUserTurns = [];
       return { safety: result.mode, instructions: result.instructions };
     }
+    const utterance = toTraditional(text);
+    const general = variant === BASELINE_VARIANT;
+    if (general) decision = decisionContext(decision, utterance);
     const knowledge = routeKnowledge(text, knowledgeState, {
       memory, voice: kind === "voice",
-      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : undefined,
+      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : general ? {
+        wording: actionGuide(decision, utterance, "wording"),
+        one_step: actionGuide(decision, utterance, "one_step"),
+      } : undefined,
     });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
-    const moveHint = supportMove(toTraditional(text), knowledge.guideId, previousConcern === "check");
+    const moveHint = general && knowledge.guideId === "one_step" ? ""
+      : supportMove(utterance, knowledge.guideId, previousConcern === "check");
     let dialogueGuidance = moveHint ? "\n本輪優先接法（安全規則優先）：" + moveHint : "";
     if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId && !moveHint) {
       dialogueGuidance = "\n上一輪已經提問。除安全確認外，本輪只用陳述句說出剛聽懂的新細節與它的代價，句點停。";

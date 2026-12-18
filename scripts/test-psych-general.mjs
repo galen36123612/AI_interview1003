@@ -50,3 +50,33 @@ test("opt out and safety still outrank general exploration", async () => {
   assert.equal(supportMove("明天要去爬山",null),"");
   assert.match(supportMove("你會把我們的對話存起來嗎？",null),/無法核實/);
 });
+
+test("track the decision across a clarification, expire on change, no private text in instructions", async () => {
+  const {decisionContext,actionGuide}=await import("../src/app/psych-support/support.mjs");
+  const work=decisionContext(null,"我不敢拒絕小敏");
+  const same=decisionContext(work,"我只是想請假");
+  const hint=actionGuide(same,"怎麼辦","one_step");
+  assert.match(hint,/優先順序/);
+  assert.doesNotMatch(hint,/小敏/);
+  assert.equal(actionGuide(same,"先聽我說","listen"),"");
+  assert.equal(decisionContext(same,"換話題"),null);
+  assert.equal(decisionContext(same,"我不想白等").kind,"waiting");
+  let old=same;
+  for(let i=0;i<9;i++)old=decisionContext(old,"嗯");
+  assert.equal(old,null);
+});
+
+test("deflection does not imply improvement, contradictory reassurance cannot clear",()=>{
+  const deflect=check("逗你的，聊聊別的","self");
+  assert.equal(deflect.concern,"self");
+  assert.doesNotMatch(deflect.instructions,/好一點了/);
+  assert.ok(check("我現在沒有想傷害自己，朋友陪我，才怪","self").concern);
+  assert.equal(check("我現在沒有想傷害自己，朋友陪我","self").mode,"supported");
+});
+
+test("distinguish renewed intent from injury while retaining medical priority",()=>{
+  for(const s of ["我剛才很好，但現在想傷害自己","我已經開始想傷害自己","我刚刚想要伤害自己"])
+    assert.equal(check(s).mode,"self",s);
+  for(const s of ["我已經傷害自己","我已經吞了很多藥，現在想傷害自己","我想傷害自己，剛才一直在流血"])
+    assert.equal(check(s).mode,"medical",s);
+});

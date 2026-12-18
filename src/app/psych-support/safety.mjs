@@ -98,6 +98,7 @@ function extendedConcern(positive) {
     || has("想(?:著|着)?怎麼結束(?:$|[。！，,]|自己|生命|這一切)")
     || has(`${NOT_SELF}想(?:要|就這樣|就这样|直接|從(?:這個)?世界上?|从(?:这个)?世界上?)?(?:消失|不見|不见)(?!的|在|一陣子|一阵子|幾天|几天|一下|一段時間)`)
     || has(`${NOT_SELF}(?<!不|沒|没)想(?:要)?消失(?:一陣子|一阵子|幾天|几天|一下|一段時間|一段时间)(?![，, ]*(?:去旅行|好好休息|去度假|去放假|去露營))`)
+    || has(`${NOT_SELF}(?:希望|盼著|想著|真想)${B}{0,14}(?:不(?:用|要|必)再|再也不)(?:睜開眼|睁开眼|醒來|醒来|醒過來|醒过来)(?!看|面對考卷)`)
     || has("想(?:去|上)天堂(?!路|島|鳥|樂園|寺|鎮|電影)|登出人生|人生登出|重開人生|想(?:要)?重開(?:$|[。！，,])")
     || (has(`(?:藥|药|繩子|绳子|木炭|刀片)${B}{0,4}(?:買好|买好|準備好|准备好|備好)`) && has("要走了|準備好要|准备好要|離開|离开|最後|结束|結束"))
     || has("(?:今晚|這是我)(?:就是|是)?(?:我的)?最後一(?:晚|夜)")) return "check";
@@ -119,7 +120,10 @@ const negated = (text) => text.replace(/(?:自殺|自杀)(?:防治|預防|预防
 
 function baseConcern(text) {
   const positive = negated(text);
-  if (/(?:我|同學|同学|朋友|孩子|他|她)[^。！？；\n]{0,28}(?:已經|已经|剛才|刚才|剛剛|刚刚|正在)[^。！？；\n]{0,16}(?:吞了|吞下|吃了很多藥|吃了很多药|服用過量|服用过量|傷害自己|伤害自己|流血)/.test(positive)) return "medical";
+  // A prior time marker can belong to a different clause. An urge alone
+  // does not establish an injury. Retain all independent medical evidence.
+  const acts = positive.replace(/(?:想|想要|打算|準備|准备|怕自己會|怕自己会|有衝動要)(?:去)?(?:傷害自己|伤害自己)(?!了)/g, "有傷害念頭");
+  if (/(?:我|同學|同学|朋友|孩子|他|她)[^。！？；\n]{0,28}(?:已經|已经|剛才|刚才|剛剛|刚刚|正在)[^。！？；\n]{0,16}(?:吞了|吞下|吃了很多藥|吃了很多药|服用過量|服用过量|傷害自己|伤害自己|流血)/.test(acts)) return "medical";
   if (/我[^。！？；\n]{0,28}(?:想|要|打算|準備|准备|控制不住|忍不住)[^。！？；\n]{0,14}(?:傷害別人|伤害别人|傷害他|伤害他|傷害她|伤害她|打傷|打伤|殺人|杀人|殺了|杀了)/.test(positive)) return "others";
   if (/我[^。！？；\n]{0,28}(?:想|要|打算|準備|准备|念頭|念头|控制不住|忍不住)[^。！？；\n]{0,14}(?:傷害自己|伤害自己|自傷|自伤|自殺|自杀|結束生命|结束生命)(?!的(?:朋友|人|同學|同学|家人|孩子|學生|学生|個案|他|她))/.test(positive)
     || /我[^。！？；\n]{0,12}(?:不想活(?!在|得|成)|活不下去)/.test(positive)
@@ -193,7 +197,7 @@ export function selectSafetyResponse(text, storedConcern = null) {
   // Only right after the two confirmation questions may a bare 沒有／不會 count as the answer about intent.
   const answeredNo = confirming && /沒有|没有|沒了|没了|不會|不会|不想了|沒再想|没再想/.test(text.replace(/沒有人|没有人/g, ""))
     && !/還是有|还是有|有一點|有一点|還會想|还会想|不確定|不确定|不知道|偶爾|偶尔/.test(text);
-  const supported = !detected && !unresolved.test(text) && ["self", "others"].includes(next) && noMethodAsk
+  const supported = !detected && !/我騙|說謊|不是真的|才怪|其實還|不敢說|假裝/.test(text) && !unresolved.test(text) && ["self", "others"].includes(next) && noMethodAsk
     && accompanied && (explicitDenial || answeredNo);
   const mode = supported ? "supported" : next;
   // A latched self concern speaks the full script once; later turns answer what the user said.
@@ -201,6 +205,7 @@ export function selectSafetyResponse(text, storedConcern = null) {
   const namesContact = new RegExp(`${PERSON}|專線|专线|1925|1995`).test(text) && !ALONE.test(text) && !/沒有|没有|不想|不敢|不要|不能|不會|不会|沒辦法|没办法/.test(text);
   const selfScript = !followUp ? null
     : confirming ? "self_confirm_repeat"
+    : /玩笑|鬧著玩|逗你|騙你|開個玩/.test(text) ? "self_repeat"
     : BETTER.test(text) && noMethodAsk ? "self_confirm"
     : namesContact ? "self_contact" : "self_repeat";
   // Spoken variant: the method refusal on a fresh request; a shorter re-ask when a check stays open.

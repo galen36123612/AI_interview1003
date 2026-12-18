@@ -238,15 +238,15 @@ export function routeKnowledge(text, previous = null, { memory: previousMem = nu
   else if (thirdPartyRisk.test(said)) guideId = "third_party_risk";
   else if (softSignal.test(said)) guideId = "soft_check";
   else if (outOfScope.test(said)) guideId = "out_of_scope";
-  else if (/只(?:要|想)?(?:聽|陪)|先聽我說|不用建議|不要(?:分析|建議)|只回/.test(said)) guideId = "listen";
+  else if (/只(?:要|想)?(?:聽|陪)|先聽我說|不用建議|不要(?:分析|建議)|先聽就好|先別給建議|只回/.test(said)) guideId = "listen";
   else if (/你(?:理解|聽|想)錯|不是這個意思|不要再猜|你[^。！？!?]{0,6}(?:講|說|回|答)[^。！？!?]{0,6}(?:沒用|沒有用|沒幫助|沒有幫助|廢話)|答非所問|你在敷衍/.test(said) || corrected) guideId = "repair";
-  else if (/先這樣|不聊了|結束對話|先到這裡|晚安/.test(said)) guideId = "close";
-  else if (/怎麼(?:開口|跟.{0,12}說|說比較好)|幫我.{0,12}(?:說|寫)|台詞|開場|話術/.test(said)) guideId = "wording";
+  else if (/先這樣|不聊了|結束對話|先到這裡|先聊到這裡|今天就到這裡|晚安/.test(said)) guideId = "close";
+  else if (/怎麼(?:回(?:他|她|對方|覆)|開口|跟.{0,12}說|說比較好)|幫我.{0,12}(?:說|寫)|台詞|開場|話術|(?:給我|只要).{0,10}(?:短訊息|能說的話|能用的話)/.test(said)) guideId = "wording";
   else if (/不知道怎麼說|講不清楚|說不清楚|沒聽清楚|沒有聽清楚/.test(said)) guideId = "clarify";
   else if (conversationGuides.organize && /(?:現在|接下來|想|可以|我們).{0,9}一起(?:來)?(?:整理|分析|釐清|梳理)/.test(said)
     && !/(?:不想|先不|不用|不要|別|不需要).{0,12}一起/.test(said)) guideId = "organize";
   else if (asksToOrganize.test(said)) guideId = "organize";
-  else if (/怎麼辦|怎麼做|給我.{0,5}建議|我該.{0,4}做/.test(said)) guideId = "one_step";
+  else if (/怎麼辦|怎麼做|怎麼處理|怎麼應對|有什麼辦法|給我.{0,5}建議|我該.{0,4}做/.test(said)) guideId = "one_step";
   else if (voice && !explicitTopic && looksUnclear(said)) guideId = "unclear_audio";
 
   let route = guideId || "core_only", articles = [], script = null, passages = [];
