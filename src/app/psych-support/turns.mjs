@@ -108,7 +108,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     const knowledge = routeKnowledge(text, knowledgeState, {
       memory, voice: kind === "voice",
       conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : general ? {
-        listen: "只聽。用他已說的具體情境回一句，或只說『嗯，我在聽。』不命名情緒、不給方法、不追問。若有指定短句照說。",
+        listen: "只聽。用他已說的具體情境回一句，或只說『嗯，我在聽。』他形容自己的字要原樣保留、照原意理解：他說「有點空」是心裡空，就說空，不可改成多出時間或行程空下來。不另外命名情緒、不給方法；這一輪不可以有問句。若有指定短句照說。",
         wording: actionGuide(decision, utterance, "wording"),
         one_step: actionGuide(decision, utterance, "one_step"),
       } : undefined,
