@@ -1,3 +1,4 @@
+import { BASELINE_VARIANT, MUER_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -39,6 +40,7 @@ export const REPLY_DELAY_MS = 1500;
  *   onNotice: (notice: string) => void,
  *   now?: () => number,
  *   onTrace?: ((record: Record<string, unknown>) => void) | null,
+ *   variant?: string,
  *   initialConcern?: string | null,
  *   onConcernChange?: (concern: string | null) => void,
  *   replyDelayMs?: number,
@@ -47,7 +49,7 @@ export const REPLY_DELAY_MS = 1500;
  * }} options
  */
 export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, now = Date.now, onTrace = diagnosticSink(),
-  initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
+  variant = BASELINE_VARIANT, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
   const trace = createDiagnosticEmitter(onTrace, now);
   let pending = null;
   let active = null;
@@ -82,7 +84,8 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     const knowledge = routeKnowledge(text, knowledgeState, { memory, voice: kind === "voice" });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
-    return { knowledgeRoute: knowledge.route, instructions: knowledge.instructions,
+    return { knowledgeRoute: knowledge.route,
+      instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) : knowledge.instructions,
       guideId: knowledge.guideId, replyMode: knowledge.replyMode, sourceMode: knowledge.sourceMode,
       references: knowledge.references, citations: knowledge.citations, passageIds: knowledge.passageIds, nextKnowledgeState: knowledge.state, scriptedText: knowledge.scriptedText };
   };
@@ -136,6 +139,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     active = { ...turn, responseId: null, cancelled: false, cancelSent: false };
     active.requestEventId = `reply_${turn.id.slice(-24)}`;
     const metadata = { turn_id: turn.id, input_kind: turn.kind, knowledge_version: KNOWLEDGE.version,
+      ...(variant === MUER_VARIANT ? { variant } : {}),
       ...(turn.knowledgeRoute ? { knowledge_route: turn.knowledgeRoute, context_mode: turn.replyMode,
         source_mode: turn.sourceMode, guide_id: turn.guideId || "none",
         article_ids: (turn.references || []).map((a) => a.id).join(",") || "none",

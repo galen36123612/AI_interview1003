@@ -98,7 +98,7 @@ test("homepage and default agent use psychological support without the old inter
     assert.equal(existsSync(new URL(`../src/app/data/interviewCoach${file}.ts`, import.meta.url)), false);
   }
   const client = source("psych-support/PsychSupportClient.tsx");
-  assert.match(client, /fetch\("\/api\/session"/);
+  assert.match(client, /fetch\(sessionEndpoint\(variant\)/);
   assert.match(client, /PSYCH_SUPPORT_GREETING/);
   assert.doesNotMatch(client, /interview|面試陪練|暫時不練習面試|fetch\("\/api\/psych/);
   assert.match(source("api/session/route.ts"), /createPsychSession\(request, process.env.OPENAI_API_KEY\)/);
@@ -118,4 +118,39 @@ test("same-origin check supports public host aliases without trusting forwarded-
   ]) {
     assert.equal((await createPsychSession(aliasRequest(origin, headers), "test-key", () => assert.fail("network"))).status, 403);
   }
+});
+
+test("A/B selects the prompt sent in the WebRTC session and keeps the baseline default", async () => {
+  const { instructions: baselineInstructions, ...baselineSettings } = sessionConfiguration();
+  for (const [query, enabled] of [["", false], ["?variant=other", false], ["?variant=muer", true]]) {
+    const result = await createPsychSession(new Request(`https://preview.example/api/session${query}`, {
+      method: "POST", body: SDP,
+      headers: { origin: "https://preview.example", "content-type": "application/sdp", "x-psych-preview-connect": "1" },
+    }), "synthetic-key", async (_, init) => {
+      const { instructions, ...settings } = JSON.parse(init.body.get("session"));
+      assert.deepEqual(settings, baselineSettings);
+      assert.equal(instructions.startsWith(baselineInstructions), true);
+      assert.equal(instructions.includes("日常對話補充原則"), enabled);
+      if (!enabled) assert.equal(instructions, baselineInstructions);
+      return new Response(SDP);
+    });
+    assert.equal(result.status, 200);
+  }
+});
+
+test("offline control cases and source summaries have valid provenance links", () => {
+  const read = (name) => JSON.parse(readFileSync(new URL(`../evals/muer-reference/${name}.json`, import.meta.url), "utf8"));
+  const sources = read("sources");
+  const cases = read("control-cases");
+  assert.equal(sources.length, 27);
+  const ids = new Set(sources.map((source) => source.id));
+  assert.equal(ids.size, sources.length);
+  for (const source of sources) {
+    assert.equal(new URL(source.source).protocol, "https:");
+    assert.ok(source.summary && source.application);
+    if (source.basis === "transcript") assert.match(source.localTimestamp, /^\d\d:\d\d$/);
+    if (source.mention) assert.ok(ids.has(source.mention.episode));
+  }
+  assert.deepEqual(new Set(cases.flatMap((scenario) => scenario.sources)), ids);
+  assert.ok(cases.every((scenario) => scenario.turns.every((turn) => turn.user && turn.passCriteria && turn.failCriteria)));
 });

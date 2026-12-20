@@ -1,14 +1,15 @@
 import { PSYCH_SUPPORT_INSTRUCTIONS } from "./instructions.mjs";
+import { BASELINE_VARIANT, instructionsForVariant, psychVariant } from "./muer-variant.mjs";
 import { VOICE_TURN_DETECTION } from "./turns.mjs";
 
 export const PREVIEW_MODEL = "gpt-realtime";
 export const MAX_SESSION_MS = 10 * 60 * 1000;
 
-export function sessionConfiguration() {
+export function sessionConfiguration(variant = BASELINE_VARIANT) {
   return {
     type: "realtime",
     model: PREVIEW_MODEL,
-    instructions: PSYCH_SUPPORT_INSTRUCTIONS,
+    instructions: instructionsForVariant(PSYCH_SUPPORT_INSTRUCTIONS, variant),
     output_modalities: ["audio"],
     max_output_tokens: 768,
     tools: [],
@@ -50,7 +51,7 @@ export async function createPsychSession(request, apiKey, fetchImpl = fetch) {
   }
   const form = new FormData();
   form.set("sdp", sdp);
-  form.set("session", JSON.stringify(sessionConfiguration()));
+  form.set("session", JSON.stringify(sessionConfiguration(psychVariant(request.url))));
   try {
     const response = await fetchImpl("https://api.openai.com/v1/realtime/calls", {
       method: "POST", headers: { Authorization: `Bearer ${apiKey}` },
