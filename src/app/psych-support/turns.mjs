@@ -4,6 +4,7 @@ import { cardTurn } from "./dialogue-cards.mjs";
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
 import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
+import { actionGuide, decisionContext, supportPlan } from "./support.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -52,10 +53,11 @@ export const REPLY_DELAY_MS = 1500;
  *   replyDelayMs?: number,
  *   schedule?: (fn: () => void, ms: number) => unknown,
  *   cancelScheduled?: (handle: unknown) => void,
+ *   styleRouting?: boolean,
  * }} options
  */
 export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, onPodcastSource = () => {}, now = Date.now, onTrace = diagnosticSink(),
-  variant = BASELINE_VARIANT, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
+  variant = BASELINE_VARIANT, styleRouting = true, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
   const trace = createDiagnosticEmitter(onTrace, now);
   let pending = null;
   const demo = variant === CAREGIVER_PODCAST_VARIANT && !initialConcern;
@@ -75,6 +77,8 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
   let dialogueState = {}, cardState = {}, topic = {};
   const classifiers = new Set();
   let lastUsedPressure = false;
+  let lastAsked = false;
+  let decision = null;
   let recentUserTurns = [];
   let resourcePaused = false;
   const sharedResources = new Set();
@@ -90,20 +94,43 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
 
   const contextFor = (text, kind = "text") => {
     if (variant === CAREGIVER_PODCAST_VARIANT) onPodcastSource(null);
+    const previousConcern = safetyConcern;
     const result = selectSafetyResponse(text, safetyConcern);
     if (result.concern !== safetyConcern) { safetyConcern = result.concern; onConcernChange(safetyConcern); }
     if (result.mode) {
+      if (result.mode !== "check") decision = null;
       knowledgeState = { topic: null, articleIds: [] };
       podcastSource = null; dialogueState = {}; cardState = {}; topic = {}; lastUsedPressure = false; recentUserTurns = [];
       return { safety: result.mode, instructions: result.instructions };
     }
+    const utterance = toTraditional(text);
+    const general = variant === BASELINE_VARIANT;
+    if (general) decision = decisionContext(decision, utterance);
     const knowledge = routeKnowledge(text, knowledgeState, {
       memory, voice: kind === "voice",
-      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : undefined,
+      conversationGuides: variant === CAREGIVER_PODCAST_VARIANT ? CONTINUITY_GUIDES : general ? {
+        listen: "只聽。用他已說的具體情境回一句，或只說『嗯，我在聽。』他形容自己的字要原樣保留、照原意理解：他說「有點空」是心裡空，就說空，不可改成多出時間或行程空下來。不另外命名情緒、不給方法；這一輪不可以有問句，也不說「說說看」「你說吧」「發生什麼事」這類催他講的話。若有指定短句照說。",
+        wording: actionGuide(decision, utterance, "wording"),
+        one_step: actionGuide(decision, utterance, "one_step"),
+      } : undefined,
     });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
-    let dialogueGuidance = "";
+    const { hint: moveHint, id: styleRoute } = supportPlan(
+      utterance, knowledge.guideId, previousConcern === "check" || previousConcern === "check_soft",
+      { enabled: general && styleRouting && knowledge.replyMode === "conversation" && knowledge.sourceMode === "none",
+        listenOnly: memory.listenOnly, lastAsked }
+    );
+    let dialogueGuidance = moveHint ? "\n本輪優先接法（安全規則優先）：" + moveHint : "";
+    if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId) {
+      dialogueGuidance += "\n上一輪已經提問。除安全確認外，略過上方問句範例，只用陳述句接新細節，句點停。";
+    }
+    if (general && (moveHint || ["one_step","wording","listen"].includes(knowledge.guideId)) && knowledge.replyMode === "conversation") {
+      dialogueGuidance += "\n保留當事人原話和一個具體細節，約50字。刪去自加的情緒標籤、第二個問題和結尾客套。安全確認優先。";
+    }
+    if (general && memory.listenOnly && !knowledge.guideId && moveHint && knowledge.replyMode === "conversation") {
+      dialogueGuidance += "\n他還在說，這輪只反映他剛說的內容，提到過去時可以加一句兩次共同的地方。忽略上述問句，不追問、不給方法。安全優先。";
+    }
     let podcast = null;
     let proactiveInputs, cardId, move, semanticInput;
     if (variant === CAREGIVER_PODCAST_VARIANT) {
@@ -172,7 +199,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         guideId:knowledge.guideId, nextKnowledgeState:knowledge.state,
         instructions:"你是 AI 心理支持助手。使用自然繁體中文，不假冒真人、不診斷、不推測他人心意。若有即時危險優先引導真人協助。此刻只做摘要，不替人解決問題。"+focusRules.RECAP };
     }
-    return { knowledgeRoute: knowledge.route, cardId, move, semanticInput,
+    return { knowledgeRoute: knowledge.route, cardId, move, semanticInput, styleRoute,
       instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) + dialogueGuidance : knowledge.instructions,
       guideId: knowledge.guideId, replyMode: knowledge.replyMode, sourceMode: knowledge.sourceMode,
       references: knowledge.references, citations: knowledge.citations, passageIds: knowledge.passageIds, nextKnowledgeState: knowledge.state, scriptedText: knowledge.scriptedText };
@@ -232,6 +259,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         source_mode: turn.sourceMode, guide_id: turn.guideId || "none",
         article_ids: (turn.references || []).map((a) => a.id).join(",") || "none",
         passage_ids: (turn.passageIds || []).join(",") || "none" } : {}),
+      ...(turn.styleRoute ? { style_route: turn.styleRoute } : {}),
       ...(turn.move ? { dialogue_focus: turn.move } : {}),
       ...(turn.cardId ? { dialogue_card: turn.cardId } : {}),
       ...(turn.podcastEpisode ? turn.podcastEpisode.kind === "book" ? { book_source_id: turn.podcastEpisode.id }
@@ -420,6 +448,10 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
           }
           if (!active.cancelled && event.response?.status === "completed" && active.nextKnowledgeState
             && (!active.scriptedText || active.sourceReplyAccepted)) knowledgeState = active.nextKnowledgeState;
+          if (!active.cancelled && event.response?.status === "completed") {
+            lastAsked = (event.response.output ?? []).some(item =>
+              item.content?.some(part => /[?？]/.test(part.transcript || part.text || "")));
+          }
           const usage = event.response?.usage || {};
           trace("response_finished", { turn_id: active.id, response_id: event.response?.id || null,
             status: ["completed", "cancelled", "failed", "incomplete"].includes(event.response?.status) ? event.response.status : "unknown",

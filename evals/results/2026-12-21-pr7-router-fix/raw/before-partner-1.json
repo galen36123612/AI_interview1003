@@ -1,0 +1,121 @@
+[
+  {
+    "turn": 1,
+    "question": "昨晚他又臨時取消約會，我有點空。先聽就好。",
+    "reply": "嗯，他又臨時取消約會，你現在有點空。",
+    "meta": {
+      "turn_id": "msg_f74e012ca7ac463681cd2049",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "listen",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "listen",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 2,
+    "question": "他工作臨時要加班。我不是懷疑他，是每次都不知道自己要等到幾點。",
+    "reply": "每次都不知道自己要等到幾點，這種感覺真的讓你很難捉摸。",
+    "meta": {
+      "turn_id": "msg_69e0a9cac1e74c1eaed8fd61",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 3,
+    "question": "以前爸爸說會來接我，我常常站在校門等到天黑。昨晚我又一直盯著門口。",
+    "reply": "以前你站在校門等到天黑，昨晚又一直盯著門口。兩次都是在等那個不確定的時刻，心裡好像懸著一樣。",
+    "meta": {
+      "turn_id": "msg_23fcb1c3f2f64b1b8035624d",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 4,
+    "question": "我知道他努力賺錢也有想到我們，我很珍惜。可是等不到消息還是很難受。",
+    "reply": "你很珍惜他努力賺錢、想到你們這份心意，但等不到消息的時候，那份空等的難受還是很真實。",
+    "meta": {
+      "turn_id": "msg_6989ef3b4e9f44cbb2f82a70",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 5,
+    "question": "再分析下去我覺得沒用。我們說好今晚七點吃飯，他上班不能看手機，只有午休能回。",
+    "reply": "我剛才沒接住你的困難：你們說好今晚七點吃飯，但他上班不能看手機，只能等到午休才能回。",
+    "meta": {
+      "turn_id": "msg_c59f912dc37a470ea7d15c92",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 6,
+    "question": "我現在可以怎麼做？我不需要他保證準時，也不想整晚等。",
+    "reply": "你可以這樣回他：中午有空訊息我一下，確認今晚七點的安排，如果午休沒回，我就自己先決定晚餐怎麼安排。",
+    "meta": {
+      "turn_id": "msg_041c9194b67e47eeb0e114c1",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "one_step",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "one_step",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 7,
+    "question": "我自己再決定要不要試，今天就到這裡。",
+    "reply": "好，就先到這裡。那今晚七點的安排，怎麼做、要不要繼續，都讓你自己決定。有需要再聊。",
+    "meta": {
+      "turn_id": "msg_a2ebf148005a4b94b188a797",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "close",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "close",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  }
+]

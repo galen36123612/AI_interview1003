@@ -1,0 +1,108 @@
+[
+  {
+    "turn": 1,
+    "question": "畫展都結束了，我明明拿到獎，還是逼自己每天修圖，怕下次沒人來。",
+    "reply": "感覺你好像覺得，只要不斷修圖，才能確保下次大家還會來看。不管已經拿過獎，心裡那種擔心還是沒停下來。",
+    "meta": {
+      "turn_id": "msg_ca7c6846921b405e95df7561",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none",
+      "style_route": "overeffort"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 2,
+    "question": "我老是想，得畫到什麼程度才算夠？",
+    "reply": "你現在在問，得畫到什麼程度才算夠？這個標準是誰定的？",
+    "meta": {
+      "turn_id": "msg_81440f4748f14a6093edf733",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none",
+      "style_route": "standard"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 3,
+    "question": "沒有人這樣要求，是我自己。每次想休息就覺得自己很沒用。",
+    "reply": "你一想休息，就會覺得自己很沒用，那句「很沒用」卻把整個你都判了。好像只有一直畫下去，才有價值。",
+    "meta": {
+      "turn_id": "msg_bf8af394b5ba4e66987c9f83",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none",
+      "style_route": "self_criticism"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 4,
+    "question": "我剛才其實先很氣，忽然就鬆了一下。",
+    "reply": "從很氣到忽然鬆一下，中間好像有什麼轉變。這當中發生了什麼？",
+    "meta": {
+      "turn_id": "msg_17dcb55667734a81a73b64be",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none",
+      "style_route": "shift"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 5,
+    "question": "不對，是我先鬆了一口氣，才發現原來很生氣。",
+    "reply": "原來是先鬆了一口氣，這才發現自己其實很生氣。這兩個感覺前後的順序，你剛剛理清楚了。",
+    "meta": {
+      "turn_id": "msg_9577dbd326094429a17b895e",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 6,
+    "question": "先別問，我想在這裡停一下。",
+    "reply": "好，我們就停在這裡。你先感受一下，沒關係，我在。",
+    "meta": {
+      "turn_id": "msg_9c5e88cb8a2743ed86183cf4",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  }
+]

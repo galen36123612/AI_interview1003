@@ -348,3 +348,13 @@ test("Simplified text is converted for the model and the transcript; Traditional
   assert.equal(shown[0].text, "好，我來整理一下，你現在有三件事。");
   assert.equal(applyTranscriptEvent([], { type: "conversation.item.input_audio_transcription.completed", item_id: "u1", transcript: "你有什么建议?" })[0].text, "你有什麼建議?");
 });
+
+test("只聽 stays in force until the person asks for help", () => {
+  const a = routeKnowledge("最近一開晨會我就想躲，先聽我講就好。", null, {});
+  assert.equal(a.memory.listenOnly, true);
+  const b = routeKnowledge("組長總在會上問誰能代班，我一沉默就有人喊我的名字。", a.state, { memory: a.memory });
+  assert.match(b.instructions, /這一輪不問任何問題、不給做法/); assert.equal(b.memory.listenOnly, true);
+  const c = routeKnowledge("那我到底該怎麼辦？", b.state, { memory: b.memory });
+  assert.equal(c.memory.listenOnly, false); assert.doesNotMatch(c.instructions, /這一輪不問任何問題、不給做法/);
+  assert.doesNotMatch(routeKnowledge("我也不知道要從哪裡講起", null, {}).instructions, /這一輪不問任何問題、不給做法/);
+});
