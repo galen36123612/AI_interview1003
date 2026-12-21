@@ -175,7 +175,7 @@ const looksUnclear = (text) => { const core = text.replace(/[\p{P}\p{Z}\s啊呀�
 export function previousMemory(value) {
   const m = value || {};
   return { avoid: Array.isArray(m.avoid) ? [...new Set(m.avoid.filter((id) => Object.hasOwn(LABELS, id)))] : [],
-    noLabels: m.noLabels === true, heard: Array.isArray(m.heard) ? PLAIN_LABELS.filter((word) => m.heard.includes(word)) : [], simplified: m.simplified === true, askStreak: Number.isInteger(m.askStreak) && m.askStreak > 0 ? Math.min(m.askStreak, 9) : 0 };
+    noLabels: m.noLabels === true, listenOnly: m.listenOnly === true, heard: Array.isArray(m.heard) ? PLAIN_LABELS.filter((word) => m.heard.includes(word)) : [], simplified: m.simplified === true, askStreak: Number.isInteger(m.askStreak) && m.askStreak > 0 ? Math.min(m.askStreak, 9) : 0 };
 }
 /** Called with each completed assistant reply. */
 export function noteReply(memory, replyText) {
@@ -196,6 +196,9 @@ function memoryRules(memory, guideId) {
   }
   if (memory.askStreak >= 1 && !QUESTION_GUIDES.has(guideId)) {
     rules.push("你上一輪已經用問句結尾，對方剛回答了你。這一輪不要問任何問題，句尾不用「嗎」「呢」「怎麼樣」，也不要用「你可以…」把問題包成建議。用一兩句說出你聽到的具體內容就停，讓對方決定要不要往下說。");
+  }
+  if (memory.listenOnly && !QUESTION_GUIDES.has(guideId)) {
+    rules.push("對方在這段對話說過只想被聽、先不要建議，而且還沒有開口要方法。這一輪不問任何問題、不給做法，用陳述句說出他剛講的具體內容就停。");
   }
   if (memory.simplified) {
     rules.push("對話裡出現了簡體字，那是語音辨識或輸入法造成的，對方是台灣的使用者。這一輪你說出的每一個字都必須是繁體中文、台灣用語（這、個、說、還、會、沒、對、麼），不可以跟著用簡體字。");
@@ -330,8 +333,10 @@ export function routeKnowledge(text, previous = null, { memory: previousMem = nu
     : passages.length
       ? `${guideId ? `${KNOWLEDGE.guides.find((g) => g.id === guideId).guidance}\n` : ""}# 本輪檢索到的文章段落\n${GROUNDED_RULES}${passages.some((hit) => SENSITIVE_ARTICLES.has(hit.passage.a)) ? `\n${SENSITIVE_RULE}` : ""}\n\n${passageBlock(passages)}`
       : guideId ? conversationGuides[guideId] ?? KNOWLEDGE.guides.find((g) => g.id === guideId).guidance : "這輪只使用常駐原則，不載入文章或案例。";
-  const remembered = script ? "" : memoryRules(memory, guideId);
-  return { topic, state: { topic, articleIds: nextIds, topicArticleIds, awaitingMenuChoice, offeredSummary }, route, memory,
+  // "只聽" stays in force until the person asks for help; the flag is categorical, no user text is kept.
+  const kept = { ...memory, listenOnly: guideId === "listen" ? true : ["one_step", "wording", "organize"].includes(guideId) ? false : memory.listenOnly };
+  const remembered = script ? "" : memoryRules(kept, guideId);
+  return { topic, state: { topic, articleIds: nextIds, topicArticleIds, awaitingMenuChoice, offeredSummary }, route, memory: kept,
     guideId: script ? null : guideId, replyMode: script ? "bounded_script" : passages.length ? "grounded" : "conversation", scriptedText: script,
     sourceMode: passages.length ? "passages" : articles.length ? "metadata_only" : "none", references,
     // No 延伸閱讀 link footer in the transcript at all (demo decision); references stay in metadata and traces.
