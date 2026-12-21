@@ -4,7 +4,7 @@ import { cardTurn } from "./dialogue-cards.mjs";
 import { BASELINE_VARIANT, CAREGIVER_PODCAST_VARIANT, instructionsForVariant } from "./muer-variant.mjs";
 import { DEMO_OPENING, caregiverPodcastTurn, proactiveResourceTurn, updateResourcePreference } from "./caregiver-podcasts.mjs";
 import { CONTINUITY_GUIDES, dialogueContinuity } from "./dialogue-continuity.mjs";
-import { actionGuide, decisionContext, supportMove } from "./support.mjs";
+import { actionGuide, decisionContext, supportPlan } from "./support.mjs";
 import { selectSafetyResponse } from "./safety.mjs";
 import { routeKnowledge, noteReply, citationFooter, matchesBoundedReply, namesReferences } from "./knowledge.mjs";
 import { KNOWLEDGE } from "./knowledge.generated.mjs";
@@ -53,10 +53,11 @@ export const REPLY_DELAY_MS = 1500;
  *   replyDelayMs?: number,
  *   schedule?: (fn: () => void, ms: number) => unknown,
  *   cancelScheduled?: (handle: unknown) => void,
+ *   styleRouting?: boolean,
  * }} options
  */
 export function createTurnController({ send, setMicrophoneEnabled, onDiscard, onNotice, onPodcastSource = () => {}, now = Date.now, onTrace = diagnosticSink(),
-  variant = BASELINE_VARIANT, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
+  variant = BASELINE_VARIANT, styleRouting = true, initialConcern = null, onConcernChange = () => {}, replyDelayMs = 0, schedule = (fn, ms) => setTimeout(fn, ms), cancelScheduled = (handle) => clearTimeout(handle) }) {
   const trace = createDiagnosticEmitter(onTrace, now);
   let pending = null;
   const demo = variant === CAREGIVER_PODCAST_VARIANT && !initialConcern;
@@ -115,8 +116,11 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
     });
     // A correction is remembered at once, even if this reply is later interrupted.
     memory = knowledge.memory;
-    const moveHint = general && knowledge.guideId === "one_step" ? ""
-      : supportMove(utterance, knowledge.guideId, previousConcern === "check" || previousConcern === "check_soft");
+    const { hint: moveHint, id: styleRoute } = supportPlan(
+      utterance, knowledge.guideId, previousConcern === "check" || previousConcern === "check_soft",
+      { enabled: general && styleRouting && knowledge.replyMode === "conversation" && knowledge.sourceMode === "none",
+        listenOnly: memory.listenOnly, lastAsked }
+    );
     let dialogueGuidance = moveHint ? "\n本輪優先接法（安全規則優先）：" + moveHint : "";
     if (variant === BASELINE_VARIANT && lastAsked && !knowledge.guideId) {
       dialogueGuidance += "\n上一輪已經提問。除安全確認外，略過上方問句範例，只用陳述句接新細節，句點停。";
@@ -195,7 +199,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         guideId:knowledge.guideId, nextKnowledgeState:knowledge.state,
         instructions:"你是 AI 心理支持助手。使用自然繁體中文，不假冒真人、不診斷、不推測他人心意。若有即時危險優先引導真人協助。此刻只做摘要，不替人解決問題。"+focusRules.RECAP };
     }
-    return { knowledgeRoute: knowledge.route, cardId, move, semanticInput,
+    return { knowledgeRoute: knowledge.route, cardId, move, semanticInput, styleRoute,
       instructions: knowledge.replyMode === "conversation" ? instructionsForVariant(knowledge.instructions, variant) + dialogueGuidance : knowledge.instructions,
       guideId: knowledge.guideId, replyMode: knowledge.replyMode, sourceMode: knowledge.sourceMode,
       references: knowledge.references, citations: knowledge.citations, passageIds: knowledge.passageIds, nextKnowledgeState: knowledge.state, scriptedText: knowledge.scriptedText };
@@ -255,6 +259,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
         source_mode: turn.sourceMode, guide_id: turn.guideId || "none",
         article_ids: (turn.references || []).map((a) => a.id).join(",") || "none",
         passage_ids: (turn.passageIds || []).join(",") || "none" } : {}),
+      ...(turn.styleRoute ? { style_route: turn.styleRoute } : {}),
       ...(turn.move ? { dialogue_focus: turn.move } : {}),
       ...(turn.cardId ? { dialogue_card: turn.cardId } : {}),
       ...(turn.podcastEpisode ? turn.podcastEpisode.kind === "book" ? { book_source_id: turn.podcastEpisode.id }

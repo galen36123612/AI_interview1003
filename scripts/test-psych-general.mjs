@@ -33,7 +33,7 @@ test("PR7 default, flex with feedback and stop, safety overrides advice", () => 
   assert.match(turn("這次輪到我加班了").instructions,/上一輪已經提問/);
   turn("我有點卡住","哪裡？");
   const rest = turn("做到哪裡才算夠？").instructions;
-  assert.match(rest,/這個標準是誰定的/);
+  assert.doesNotMatch(rest,/這個標準是誰定的/); // Last turn already asked a question.
   assert.match(rest,/上一輪已經提問/);
   assert.match(turn("老師說我得留到最後，我連晚餐都錯過了").instructions,/權威者/);
   assert.match(turn("從小我就怕考輸同學").instructions,/主動提了過去/);
@@ -150,4 +150,22 @@ test("when advice is familiar, avoid guesses and respect the user's right to sto
   assert.match(hint,/不列選項/);
   assert.equal(move("道理都懂，先聽就好","listen"),"");
   assert.match(move("今天先這樣","close"),/要不要用、什麼時候用/);
+});
+
+test("optional style routes never displace explicit intent, boundaries or passive experience", async () => {
+  const {supportPlan} = await import("../src/app/psych-support/support.mjs");
+  const t = "從小我好像一直在證明自己不是比較差的那個";
+  assert.equal(supportPlan(t, null).id, "overeffort");
+  assert.equal(supportPlan(t, null, false, {enabled:false}).id, null);
+  assert.equal(supportPlan(t, null, false, {listenOnly:true}).id, null);
+  assert.equal(supportPlan(t, null, true).id, null);
+  for (const guide of ["listen","repair","medical_boundary","one_step","wording","close","soft_check"]) {
+    assert.equal(supportPlan(t, guide).id, null);
+  }
+  for (const text of ["以前我常在等，現在又在等", "小時候姐姐一直在證明自己", "以前我總是道歉，現在我不再道歉"]) {
+    assert.equal(supportPlan(text, null).id, null);
+  }
+  assert.equal(supportPlan("以前我常被罵，現在我都先道歉", null).id, "protection");
+  assert.equal(supportPlan("做到哪裡才算夠", null).id, "standard");
+  assert.equal(supportPlan("一休息就覺得自己很沒用", null).id, "self_criticism");
 });
