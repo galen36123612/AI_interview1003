@@ -110,3 +110,44 @@ test("scheduling constraints survive follow-up but not a change of topic or avai
   assert.equal(busy.schedule,"busy");
   assert.doesNotMatch(JSON.stringify(busy),/週三/);
 });
+
+test("distinguish recurring circumstances from actions that protect against criticism", async () => {
+  const {supportMove: move} = await import("../src/app/psych-support/support.mjs");
+  for (const t of ["以前常在車站等，昨天我又等了一晚", "從小大家就替我決定，今天也是", "以前常答應，但現在我不再點頭"]) {
+    assert.match(move(t,null), /處境共同/);
+    assert.doesNotMatch(move(t,null), /生存策略|過度努力/);
+  }
+  assert.match(move("以前有一次挨罵，現在我一被問就點頭",null), /生存策略/);
+  assert.match(move("從小就一直在證明自己",null), /過度努力/);
+  assert.doesNotMatch(move("從小就在等他",null,true),/生存策略|過度努力/);
+});
+
+test("feedback window is not an invented deadline and can be superseded", async () => {
+  const {decisionContext: step, actionGuide} = await import("../src/app/psych-support/support.mjs");
+  const hint = c => actionGuide(c,"請給我一句話","wording");
+  const wait = step(null,"我不想白等");
+  const lunch = step(wait,"我們約好今晚見面，他只有午休能回。");
+  assert.equal(lunch.contactWindow,"lunch");
+  assert.match(hint(step(lunch,"我不想整晚等")),/午休時再/);
+  assert.doesNotMatch(hint(lunch),/午休前|六點|七點/);
+  assert.doesNotMatch(hint(step(lunch,"更正，他只能晚上回訊息")),/午休/);
+  assert.doesNotMatch(hint(step(lunch,"取消約定，沒有約了")),/赴約/);
+  assert.doesNotMatch(hint(step(wait,"他只有午休能回")),/赴約/);
+  assert.equal(step(lunch,"先不談了"),null);
+});
+
+test("clarification cannot borrow an example from a different situation", async () => {
+  const {supportMove: move} = await import("../src/app/psych-support/support.mjs");
+  assert.doesNotMatch(move("只是希望暫時不用面對上班", null, true), /放假/);
+  assert.doesNotMatch(move("不是想放假，只想有人陪", null, true), /放假/);
+  assert.match(move("只是想放個假", null, true), /放個假/);
+});
+
+test("when advice is familiar, avoid guesses and respect the user's right to stop", async () => {
+  const {supportMove: move} = await import("../src/app/psych-support/support.mjs");
+  const hint = move("道理都懂，就是做不到",null);
+  assert.equal(hint.match(/？/g)?.length,1);
+  assert.match(hint,/不列選項/);
+  assert.equal(move("道理都懂，先聽就好","listen"),"");
+  assert.match(move("今天先這樣","close"),/要不要用、什麼時候用/);
+});
