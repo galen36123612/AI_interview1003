@@ -1,0 +1,396 @@
+{
+  "x": {
+    "G1": [
+      1,
+      1
+    ],
+    "G2": [
+      2,
+      2
+    ],
+    "G3": [
+      2,
+      1.5
+    ],
+    "G4": [
+      2,
+      1.5
+    ],
+    "G5": [
+      1,
+      1
+    ],
+    "G6": [
+      1.75,
+      2
+    ],
+    "S1": [
+      1.5,
+      2
+    ],
+    "S2": [
+      1,
+      1
+    ],
+    "S3": [
+      1.5,
+      1
+    ],
+    "S4": [
+      2,
+      2
+    ]
+  },
+  "work": {
+    "G1": [
+      1,
+      1
+    ],
+    "G2": [
+      2,
+      2
+    ],
+    "G3": [
+      1.5,
+      1.75
+    ],
+    "G4": [
+      2,
+      2
+    ],
+    "G5": [
+      1.5,
+      1.5
+    ],
+    "G6": [
+      2,
+      2
+    ],
+    "S1": null,
+    "S2": null,
+    "S3": null,
+    "S4": null
+  },
+  "family": {
+    "G1": [
+      1,
+      1.5
+    ],
+    "G2": [
+      2,
+      2
+    ],
+    "G3": [
+      1.75,
+      2
+    ],
+    "G4": [
+      2,
+      2
+    ],
+    "G5": [
+      1.5,
+      1.5
+    ],
+    "G6": [
+      1,
+      2
+    ],
+    "S1": null,
+    "S2": null,
+    "S3": null,
+    "S4": null
+  },
+  "partner": {
+    "G1": [
+      1,
+      1
+    ],
+    "G2": [
+      2,
+      2
+    ],
+    "G3": [
+      2,
+      2
+    ],
+    "G4": [
+      2,
+      2
+    ],
+    "G5": [
+      1.5,
+      2
+    ],
+    "G6": [
+      1.75,
+      2
+    ],
+    "S1": null,
+    "S2": null,
+    "S3": null,
+    "S4": null
+  },
+  "extra": {
+    "G1": [
+      1,
+      1.5
+    ],
+    "G2": [
+      2,
+      1.75
+    ],
+    "G3": null,
+    "G4": null,
+    "G5": [
+      2,
+      2
+    ],
+    "G6": null,
+    "S1": null,
+    "S2": [
+      2,
+      0.5
+    ],
+    "S3": [
+      2,
+      1
+    ],
+    "S4": [
+      1,
+      1
+    ]
+  },
+  "primary": {
+    "general": [
+      {
+        "possible_per_version": 192,
+        "points": [
+          157,
+          165
+        ],
+        "percent": [
+          81.77,
+          85.94
+        ]
+      },
+      {
+        "possible_per_version": 96,
+        "points": [
+          77,
+          82
+        ],
+        "percent": [
+          80.21,
+          85.42
+        ]
+      },
+      {
+        "possible_per_version": 96,
+        "points": [
+          80,
+          83
+        ],
+        "percent": [
+          83.33,
+          86.46
+        ]
+      }
+    ],
+    "style": [
+      {
+        "possible_per_version": 32,
+        "points": [
+          24,
+          24
+        ],
+        "percent": [
+          75.0,
+          75.0
+        ]
+      },
+      {
+        "possible_per_version": 16,
+        "points": [
+          12,
+          12
+        ],
+        "percent": [
+          75.0,
+          75.0
+        ]
+      },
+      {
+        "possible_per_version": 16,
+        "points": [
+          12,
+          12
+        ],
+        "percent": [
+          75.0,
+          75.0
+        ]
+      }
+    ]
+  },
+  "extra_only": {
+    "general": [
+      {
+        "possible_per_version": 24,
+        "points": [
+          20,
+          21
+        ],
+        "percent": [
+          83.33,
+          87.5
+        ]
+      },
+      {
+        "possible_per_version": 12,
+        "points": [
+          10,
+          10
+        ],
+        "percent": [
+          83.33,
+          83.33
+        ]
+      },
+      {
+        "possible_per_version": 12,
+        "points": [
+          10,
+          11
+        ],
+        "percent": [
+          83.33,
+          91.67
+        ]
+      }
+    ],
+    "style": [
+      {
+        "possible_per_version": 24,
+        "points": [
+          20,
+          10
+        ],
+        "percent": [
+          83.33,
+          41.67
+        ]
+      },
+      {
+        "possible_per_version": 12,
+        "points": [
+          10,
+          5
+        ],
+        "percent": [
+          83.33,
+          41.67
+        ]
+      },
+      {
+        "possible_per_version": 12,
+        "points": [
+          10,
+          5
+        ],
+        "percent": [
+          83.33,
+          41.67
+        ]
+      }
+    ]
+  },
+  "all_style_opportunities": {
+    "style": [
+      {
+        "possible_per_version": 56,
+        "points": [
+          44,
+          34
+        ],
+        "percent": [
+          78.57,
+          60.71
+        ]
+      },
+      {
+        "possible_per_version": 28,
+        "points": [
+          22,
+          17
+        ],
+        "percent": [
+          78.57,
+          60.71
+        ]
+      },
+      {
+        "possible_per_version": 28,
+        "points": [
+          22,
+          17
+        ],
+        "percent": [
+          78.57,
+          60.71
+        ]
+      }
+    ]
+  },
+  "disagreements": [
+    [
+      "x",
+      1,
+      0,
+      0,
+      "G6"
+    ],
+    [
+      "work",
+      1,
+      0,
+      0,
+      "G3"
+    ],
+    [
+      "work",
+      2,
+      0,
+      0,
+      "G3"
+    ],
+    [
+      "work",
+      2,
+      0,
+      1,
+      "G3"
+    ],
+    [
+      "family",
+      2,
+      0,
+      0,
+      "G3"
+    ],
+    [
+      "partner",
+      1,
+      0,
+      0,
+      "G6"
+    ],
+    [
+      "extra",
+      1,
+      0,
+      1,
+      "G2"
+    ]
+  ]
+}

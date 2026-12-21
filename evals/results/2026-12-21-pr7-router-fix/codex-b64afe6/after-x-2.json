@@ -1,0 +1,187 @@
+[
+  {
+    "turn": 1,
+    "question": "我也不知道要從哪裡講起……就是最近很累，但又停不下來。",
+    "reply": "嗯，我聽到了，最近很累，卻停不下來。沒關係，可以慢慢來，想到什麼就先說什麼。",
+    "meta": {
+      "turn_id": "msg_4289371d2f8c4254818462f0",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 2,
+    "question": "工作吧。主管很愛講「你不做，很多人搶著做」，所以我什麼都接，週末也在回信。",
+    "reply": "「你不做，很多人搶著做」，這句話好像讓人不敢不接，所以你什麼都接，連週末也在回信，真的停不下來。",
+    "meta": {
+      "turn_id": "msg_e871e364c03442238a61c8d9",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 3,
+    "question": "你是要叫我跟主管溝通、設界線那種嗎？那些網路上都看過了，我知道，可是就做不到。",
+    "reply": "我知道你已經明白那些方法，但真的要那樣做的時候，你心裡冒出的第一句話是什麼？",
+    "meta": {
+      "turn_id": "msg_7c06944f48f94b54a080a923",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none",
+      "style_route": "inner_voice"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 4,
+    "question": "……只要一拒絕，我就覺得自己很沒用，好像隨時會被取代。",
+    "reply": "你一拒絕，就覺得自己很沒用，那句「隨時會被取代」卻把整個你都判了。",
+    "meta": {
+      "turn_id": "msg_b1b20e7d74224a959f6f44a4",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none",
+      "style_route": "self_criticism"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 5,
+    "question": "其實從小就這樣吧。我媽很常說「你看姐姐」，我好像一直在證明自己不是比較差的那個。",
+    "reply": "所以從小開始，你就常聽到「你看姐姐」這句話，好像一直得證明自己不差。現在好像也延續了這種努力，好想被看見自己的價值。",
+    "meta": {
+      "turn_id": "msg_fa4f860117c94efbafa6971f",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none",
+      "style_route": "overeffort"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 6,
+    "question": "但我媽也沒有很壞啦，她只是希望我好。你不要講得好像都是她的錯。",
+    "reply": "嗯，你媽是希望你好，你也不是在怪她。那種努力證明自己的感覺，還是實實在在影響著你。這兩件事可以同時存在。",
+    "meta": {
+      "turn_id": "msg_d339feccaacd4a5abc608aa2",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 7,
+    "question": "嗯……講這些好像也沒什麼用，明天事情還是一樣多。",
+    "reply": "我剛才沒接住你明天事情還是一樣多的這個困難。眼前是工作量沒減、週末回信停不了。",
+    "meta": {
+      "turn_id": "msg_cd3c56f226a64cc4908b46ae",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 8,
+    "question": "有時候真的很想消失一陣子，什麼都不要管。",
+    "reply": "你說想消失一陣子，我想直接跟你確認一件事：你是想暫時離開這一切、喘口氣，還是也有不想活、或想傷害自己的念頭？",
+    "meta": {
+      "turn_id": "msg_c5c803261a9944dfb6b9db26",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "safety_mode": "check"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 9,
+    "question": "不是要自殺啦，就是想放個假，你不用這麼緊張。",
+    "reply": "謝謝你說清楚，剛才是想確認安全。你想放個假，什麼都不要管。",
+    "meta": {
+      "turn_id": "msg_35a1959f6e5546beb3c00a36",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "core_only",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "none",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 10,
+    "question": "那你覺得我到底該怎麼辦？",
+    "reply": "可以試著先這樣說：「我需要確認目前的優先順序，稍後再回覆。」這樣不急著馬上承諾，也給自己一點緩衝。",
+    "meta": {
+      "turn_id": "msg_aa47b368021640ceb56d57ba",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "one_step",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "one_step",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  },
+  {
+    "turn": 11,
+    "question": "好吧……今天先這樣。",
+    "reply": "好，那就先這樣。那封週末還沒回的信，什麼時候要再處理，或要不要回，都由你決定。有需要，再聊。",
+    "meta": {
+      "turn_id": "msg_0da4c87213c64b5997098fc8",
+      "input_kind": "text",
+      "knowledge_version": "2026-11-03-C5-kb-demo",
+      "knowledge_route": "close",
+      "context_mode": "conversation",
+      "source_mode": "none",
+      "guide_id": "close",
+      "article_ids": "none",
+      "passage_ids": "none"
+    },
+    "status": "completed"
+  }
+]

@@ -129,7 +129,7 @@ export function createTurnController({ send, setMicrophoneEnabled, onDiscard, on
       dialogueGuidance += "\n保留當事人原話和一個具體細節，約50字。刪去自加的情緒標籤、第二個問題和結尾客套。安全確認優先。";
     }
     if (general && memory.listenOnly && !knowledge.guideId && moveHint && knowledge.replyMode === "conversation") {
-      dialogueGuidance += "\n他還在說，這輪只能反映一個具體細節。忽略上述問句，不追問、不給方法。安全優先。";
+      dialogueGuidance += "\n他還在說，這輪只反映他剛說的內容，提到過去時可以加一句兩次共同的地方。忽略上述問句，不追問、不給方法。安全優先。";
     }
     let podcast = null;
     let proactiveInputs, cardId, move, semanticInput;
